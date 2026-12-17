@@ -1,0 +1,85 @@
+# 智家云 Phase-1：一键启动 HTTP API + PostgreSQL + Mosquitto + Mailpit
+# 替身（stand-in）设备用 API/CLI 按需 docker run 拉起，不预置假数据。
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zhijia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zhijia}
+      POSTGRES_DB: ${POSTGRES_DB:-zhijia}
+    ports:
+      - "${POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zhijia}"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-18025}:1025"
+      - "${MAILPIT_UI_PORT:-18125}:8025"
+
+  mosquitto:
+    build:
+      context: ./mosquitto
+    ports:
+      - "${MQTT_PORT:-1884}:1883"
+    environment:
+      MQTT_APP_ANONYMOUS: ${MQTT_APP_ANONYMOUS:-true}
+    volumes:
+      - mosquitto_dynamic:/mosquitto/dynamic
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -t '$$SYS/#' -C 1 -W 3 || exit 0"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ./api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    # 部分开发机 Docker 桥接 TCP 异常时，经宿主机端口转发仍可连通各服务
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-zhijia}:${POSTGRES_PASSWORD:-zhijia}@host.docker.internal:${POSTGRES_PORT:-15432}/${POSTGRES_DB:-zhijia}
+      MQTT_HOST: host.docker.internal
+      MQTT_PORT: ${MQTT_PORT:-1884}
+      SMTP_HOST: host.docker.internal
+      SMTP_PORT: ${MAILPIT_SMTP_PORT:-18025}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-in-production}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-change-me}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-dev-internal-secret}
+      MQTT_APP_ANONYMOUS: ${MQTT_APP_ANONYMOUS:-true}
+      OTP_DEV_FIXED_CODE_ENABLED: ${OTP_DEV_FIXED_CODE_ENABLED:-true}
+      OTP_DEV_FIXED_CODE: ${OTP_DEV_FIXED_CODE:-123456}
+      STANDIN_IMAGE: smarthome-standin:local
+      DOCKER_NETWORK: ${COMPOSE_PROJECT_NAME:-smarthome-cloud}_default
+      HOST_MQTT_PORT: ${MQTT_PORT:-1884}
+      MOSQUITTO_CONTAINER: ${COMPOSE_PROJECT_NAME:-smarthome-cloud}-mosquitto-1
+    ports:
+      - "${HTTP_PORT:-18080}:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /usr/bin/docker:/usr/bin/docker:ro
+      - mosquitto_dynamic:/mosquitto/dynamic
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8000/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:
+  mosquitto_dynamic:

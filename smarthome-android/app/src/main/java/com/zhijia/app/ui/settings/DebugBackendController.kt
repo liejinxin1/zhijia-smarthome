@@ -1,0 +1,97 @@
+package com.zhijia.app.ui.settings
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.zhijia.app.R
+import com.zhijia.app.data.lab.BackendMode
+import com.zhijia.app.data.lab.MqttConnectionStatus
+import com.zhijia.app.di.AppGraph
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+data class DebugBackendUiState(
+    val backendMode: BackendMode,
+    val onBackendMode: (BackendMode) -> Unit,
+    val httpPort: String,
+    val onHttpPort: (String) -> Unit,
+    val labHost: String,
+    val onLabHost: (String) -> Unit,
+    val mqttPort: String,
+    val onMqttPort: (String) -> Unit,
+    val apiBasePreview: String,
+    val backendApplied: Boolean,
+    val mqttStatusBanner: String?,
+    val showLabStripOnAuth: Boolean,
+)
+
+@Composable
+fun rememberDebugBackendUiState(
+    graph: AppGraph,
+    snackbarHostState: SnackbarHostState? = null,
+): DebugBackendUiState {
+    val scope = rememberCoroutineScope()
+    var backendMode by remember { mutableStateOf(graph.debugBackend.getMode()) }
+    var httpPort by remember { mutableStateOf(graph.debugBackend.getHttpPort().toString()) }
+    var labHost by remember { mutableStateOf(graph.debugBackend.getLabHost()) }
+    var mqttPort by remember { mutableStateOf(graph.debugBackend.getMqttPort().toString()) }
+    var backendApplied by remember { mutableStateOf(false) }
+    val mqttStatus by graph.mqttHub.connectionStatus.collectAsState(initial = MqttConnectionStatus.Idle)
+    val backendAppliedMsg = stringResource(R.string.settings_backend_applied)
+    val mqttBannerText = stringResource(R.string.mqtt_disconnected_banner)
+
+    LaunchedEffect(httpPort, labHost, mqttPort) {
+        delay(700)
+        graph.applyDebugBackendChange()
+        backendApplied = true
+    }
+
+    val mqttBanner = if (
+        graph.usesLocalFakeCloud &&
+        mqttStatus != MqttConnectionStatus.Connected &&
+        mqttStatus != MqttConnectionStatus.Idle
+    ) {
+        mqttBannerText
+    } else {
+        null
+    }
+
+    return DebugBackendUiState(
+        backendMode = backendMode,
+        onBackendMode = { mode ->
+            backendMode = mode
+            graph.debugBackend.setMode(mode)
+            graph.applyDebugBackendChange()
+            backendApplied = true
+            snackbarHostState?.let { host ->
+                scope.launch { host.showSnackbar(backendAppliedMsg) }
+            }
+        },
+        httpPort = httpPort,
+        onHttpPort = { text ->
+            httpPort = text
+            text.toIntOrNull()?.let { graph.debugBackend.setHttpPort(it) }
+        },
+        labHost = labHost,
+        onLabHost = { text ->
+            labHost = text
+            graph.debugBackend.setLabHost(text)
+        },
+        mqttPort = mqttPort,
+        onMqttPort = { text ->
+            mqttPort = text
+            text.toIntOrNull()?.let { graph.debugBackend.setMqttPort(it) }
+        },
+        apiBasePreview = graph.currentApiBaseUrl(),
+        backendApplied = backendApplied,
+        mqttStatusBanner = mqttBanner,
+        showLabStripOnAuth = backendMode == BackendMode.LOCAL_FAKE_CLOUD,
+    )
+}

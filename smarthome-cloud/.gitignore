@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+mosquitto/data/
+mosquitto/dynamic/
+*.log
+.idea/
+.vscode/

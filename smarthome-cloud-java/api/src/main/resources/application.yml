@@ -1,0 +1,50 @@
+server:
+  port: ${SERVER_PORT:8000}
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:15432/zhijia}
+    username: ${SPRING_DATASOURCE_USERNAME:zhijia}
+    password: ${SPRING_DATASOURCE_PASSWORD:zhijia}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  mail:
+    host: ${APP_SMTP_HOST:127.0.0.1}
+    port: ${APP_SMTP_PORT:18025}
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+app:
+  mqtt-host: ${APP_MQTT_HOST:127.0.0.1}
+  mqtt-port: ${APP_MQTT_PORT:1884}
+  host-mqtt-port: ${APP_HOST_MQTT_PORT:1884}
+  jwt-secret: ${APP_JWT_SECRET:dev-jwt-secret-change-in-production}
+  admin-token: ${APP_ADMIN_TOKEN:dev-admin-change-me}
+  internal-api-secret: ${APP_INTERNAL_API_SECRET:dev-internal-secret}
+  mqtt-app-anonymous: ${APP_MQTT_APP_ANONYMOUS:true}
+  standin-image: ${APP_STANDIN_IMAGE:smarthome-standin:local}
+  docker-network: ${APP_DOCKER_NETWORK:smarthome-cloud-java_default}
+  mosquitto-dynamic-dir: ${APP_MOSQUITTO_DYNAMIC_DIR:/mosquitto/dynamic}
+  # IDEA 本机跑 API 时用 docker exec；compose 内 API 共享卷时可不设置（自动检测本机 mosquitto_passwd）
+  mosquitto-container: ${MOSQUITTO_CONTAINER:${APP_MOSQUITTO_CONTAINER:smarthome-cloud-java-mosquitto-1}}
+  # mosquitto-manage-via-docker 勿写进 yml：Windows 下 #{null} 占位无法绑到 Boolean。
+  # 未设置 APP_MOSQUITTO_MANAGE_VIA_DOCKER 时保持 null（自动模式）；需要强制时用环境变量 true/false。
+  otp-length: 6
+  otp-ttl-seconds: 600
+  otp-resend-cooldown-seconds: 60
+  otp-max-attempts: 5
+  otp-hourly-send-limit: 10
+  # 本机联调：固定验证码开关（正式环境务必关闭，见 README「固定验证码（仅本机临时）」）
+  otp-dev-fixed-enabled: ${APP_OTP_DEV_FIXED_ENABLED:true}
+  otp-dev-fixed-code: ${APP_OTP_DEV_FIXED_CODE:123456}
+  access-token-ttl-seconds: 3600
+  refresh-token-ttl-seconds: 2592000
+  step-up-ttl-seconds: 300
+logging:
+  level:
+    com.zhijia: INFO

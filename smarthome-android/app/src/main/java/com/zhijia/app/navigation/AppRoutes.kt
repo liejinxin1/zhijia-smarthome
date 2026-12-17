@@ -1,0 +1,13 @@
+package com.zhijia.app.navigation
+
+import android.net.Uri
+
+object AppRoutes {
+    const val ACCOUNT = "account"
+    const val UNBIND = "unbind"
+    const val STEP_UP = "step_up/{purpose}?deviceId={deviceId}&deviceName={deviceName}"
+
+    fun stepUp(purpose: String, deviceId: String = "", deviceName: String = ""): String {
+        return "step_up/$purpose?deviceId=${Uri.encode(deviceId)}&deviceName=${Uri.encode(deviceName)}"
+    }
+}

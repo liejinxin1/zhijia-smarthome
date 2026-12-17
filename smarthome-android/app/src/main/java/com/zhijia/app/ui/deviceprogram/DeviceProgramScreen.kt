@@ -1,0 +1,272 @@
+package com.zhijia.app.ui.deviceprogram
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zhijia.app.R
+import com.zhijia.app.data.deviceprogram.BlePermissionKind
+import com.zhijia.app.data.deviceprogram.DeviceProgramType
+import com.zhijia.app.data.deviceprogram.SimulatedDeviceSlot
+import com.zhijia.app.di.GraphFactory
+import com.zhijia.app.di.LocalAppGraph
+import com.zhijia.app.ui.auth.InlineError
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeviceProgramScreen() {
+    val graph = LocalAppGraph.current
+    val viewModel: DeviceProgramViewModel = viewModel(
+        factory = GraphFactory { DeviceProgramViewModel(graph) },
+    )
+    val context = LocalContext.current
+    var permissionsReady by remember { mutableStateOf(false) }
+
+    RequestBlePermissionsOnLaunch(
+        kind = BlePermissionKind.Advertise,
+        trigger = true,
+        onReady = { permissionsReady = true },
+        onDenied = { msg ->
+            viewModel.status = DeviceProgramStatus(msg ?: "未授予蓝牙权限", DeviceProgramStatus.Kind.Error)
+        },
+    )
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.device_program_title)) }) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                stringResource(R.string.device_program_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!viewModel.peripheralSupported) {
+                InlineError(stringResource(R.string.device_program_no_peripheral))
+            }
+            viewModel.status?.let { DeviceProgramStatusBanner(it) }
+
+            BroadcastSummaryCard(
+                advertising = viewModel.advertising,
+                slotCount = viewModel.slots.size,
+                broadcastLabel = viewModel.slots.firstOrNull { it.id == viewModel.broadcastSlotId }?.label,
+            )
+
+            Text("模拟设备", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            viewModel.slots.forEach { slot ->
+                val phase = viewModel.phaseFor(slot)
+                val expanded = viewModel.expandedSlotId == slot.id
+                SimulatedDeviceCard(
+                    slot = slot,
+                    phase = phase,
+                    expanded = expanded,
+                    onAir = slot.id == viewModel.broadcastSlotId && viewModel.advertising,
+                    state = viewModel.stateForSlot(slot.id),
+                    onToggleExpand = { viewModel.toggleExpanded(slot.id) },
+                    onChangeType = { viewModel.changeSlotType(slot.id, it) },
+                    onRemove = { viewModel.removeSlot(slot.id) },
+                    onCommand = { viewModel.localCommandForSlot(slot.id, it) },
+                    onEvent = { viewModel.sendPrimaryEvent(slot.id) },
+                )
+            }
+
+            Text("添加设备", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "选择要添加的类型（不会改动已有设备）",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeviceProgramType.supportedTypes.forEach { type ->
+                    FilterChip(
+                        selected = viewModel.addDeviceType == type,
+                        onClick = { viewModel.selectAddDeviceType(type) },
+                        label = { Text(type.displayName) },
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { viewModel.addSimulatedDevice(viewModel.addDeviceType) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("添加一台「${viewModel.addDeviceType.displayName}」")
+            }
+
+            if (viewModel.advertising) {
+                OutlinedButton(onClick = viewModel::stopBroadcast, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.device_program_stop_adv))
+                }
+            } else {
+                Button(
+                    onClick = { if (permissionsReady) viewModel.startBroadcast(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = viewModel.peripheralSupported && viewModel.slots.isNotEmpty(),
+                ) {
+                    Text(stringResource(R.string.device_program_start_adv))
+                }
+            }
+
+            OutlinedButton(onClick = viewModel::exitDeviceMode, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.device_program_exit))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceProgramStatusBanner(status: DeviceProgramStatus) {
+    when (status.kind) {
+        DeviceProgramStatus.Kind.Error -> InlineError(status.text)
+        DeviceProgramStatus.Kind.Success, DeviceProgramStatus.Kind.Info -> {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (status.kind == DeviceProgramStatus.Kind.Success) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                ),
+            ) {
+                Text(status.text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BroadcastSummaryCard(advertising: Boolean, slotCount: Int, broadcastLabel: String?) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                if (advertising) "正在广播" else "未在广播",
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (advertising && broadcastLabel != null) {
+                Text(
+                    "当前空口轮播：$broadcastLabel（展开卡片不会跟着切换）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                "共 $slotCount 台。蓝牙仅用于发现与下发连云参数；配网后以各台 MQTT 状态为准。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SimulatedDeviceCard(
+    slot: SimulatedDeviceSlot,
+    phase: DeviceSlotPhase,
+    expanded: Boolean,
+    onAir: Boolean,
+    state: com.zhijia.app.data.deviceprogram.DeviceProgramState?,
+    onToggleExpand: () -> Unit,
+    onChangeType: (DeviceProgramType) -> Unit,
+    onRemove: () -> Unit,
+    onCommand: (com.zhijia.app.data.deviceprogram.DeviceControlCommand) -> Unit,
+    onEvent: () -> Unit,
+) {
+    val controlsEnabled = phase != DeviceSlotPhase.CloudFailed
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (expanded) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(slot.label, fontWeight = FontWeight.SemiBold)
+            val extra = buildList {
+                add(phase.label)
+                if (onAir) add("轮播中")
+                slot.cloudLastError?.let { add("失败：$it") }
+            }.joinToString(" · ")
+            Text("${slot.type.displayName} · $extra", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onToggleExpand) {
+                    Text(if (expanded) "收起操作" else "展开操作")
+                }
+                OutlinedButton(onClick = onRemove, enabled = phase != DeviceSlotPhase.CloudOnline) {
+                    Text("删除")
+                }
+            }
+            if (expanded && phase != DeviceSlotPhase.CloudOnline) {
+                Text(
+                    "修改本台设备类型",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DeviceProgramType.supportedTypes.forEach { type ->
+                        FilterChip(
+                            selected = slot.type == type,
+                            onClick = { onChangeType(type) },
+                            label = { Text(type.displayName) },
+                            enabled = phase != DeviceSlotPhase.CloudOnline,
+                        )
+                    }
+                }
+            }
+            if (expanded) {
+                DeviceProgramSlotControls(
+                    slotId = slot.id,
+                    type = slot.type,
+                    state = state,
+                    enabled = controlsEnabled,
+                    mqttOnline = phase == DeviceSlotPhase.CloudOnline,
+                    onCommand = onCommand,
+                )
+                OutlinedButton(
+                    onClick = onEvent,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = phase == DeviceSlotPhase.CloudOnline,
+                ) {
+                    Text("上报设备事件")
+                }
+            }
+        }
+    }
+}
