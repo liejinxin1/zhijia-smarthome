@@ -258,9 +258,14 @@ public class AuthController {
         return Map.of("sessions", sessions);
     }
 
-    @DeleteMapping("/v1/auth/sessions/{sessionId}")
+    // 踢掉某个登录会话：session_id 放在查询参数里，路径不再带编号
+    @DeleteMapping("/v1/auth/sessions")
     @Transactional
-    public Map<String, Object> deleteSession(@PathVariable String sessionId, HttpServletRequest request) {
+    public Map<String, Object> deleteSession(
+            @RequestParam(value = "session_id", required = false) String sessionIdRaw,
+            HttpServletRequest request) {
+        // 先检查编号是否合规，再查会话
+        String sessionId = ResourceIds.require(sessionIdRaw, "session_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         UserSessionEntity target = sessionRepository.findById(sessionId).orElse(null);
         if (target == null || !target.getUserId().equals(ctx.user().getId())) {

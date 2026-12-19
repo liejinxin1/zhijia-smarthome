@@ -10,6 +10,7 @@ import com.zhijia.app.data.api.AuthApi
 import com.zhijia.app.data.api.CommissioningApi
 import com.zhijia.app.data.api.HomeApi
 import com.zhijia.app.data.api.model.Ack
+import com.zhijia.app.data.api.model.CancelSessionRequest
 import com.zhijia.app.data.api.model.ClaimRequest
 import com.zhijia.app.data.api.model.CommissionedRequest
 import com.zhijia.app.data.api.model.CommissionedResponse
@@ -19,6 +20,7 @@ import com.zhijia.app.data.api.model.DeviceListResponse
 import com.zhijia.app.data.api.model.DiscoverableDeviceListResponse
 import com.zhijia.app.data.api.model.OpenSessionRequest
 import com.zhijia.app.data.api.model.OpenSessionResponse
+import com.zhijia.app.data.api.model.ProbeCapabilitiesRequest
 import com.zhijia.app.data.api.model.ProbeResponse
 import com.zhijia.app.data.api.model.SessionStatusResponse
 import com.zhijia.app.data.api.model.TransferRequest
@@ -49,11 +51,14 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
-import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Retrofit 真接口。只记录方法、路径和状态码，不记录头和正文，避免令牌进日志。
  * 由 [com.zhijia.app.di.AppGraph] 在 **App 接实验室（Wave1）** 模式下选用（baseUrl 来自 [com.zhijia.app.data.lab.DebugBackendPreferences]）。
+ *
+ * 路径里不再放 home_id、session_id、device_id：
+ * POST 把编号放进 JSON Body；GET 和 DELETE 把编号放进查询参数。
  */
 class RemoteZhijiaApi(
     baseUrl: String,
@@ -98,6 +103,7 @@ class RemoteZhijiaApi(
         call { service.sessions(bearer(accessToken).orEmpty()) }
 
     override suspend fun deleteSession(accessToken: String, sessionId: String): ApiResult<Ack> =
+        // DELETE：会话编号放查询参数 session_id
         callAck { service.deleteSession(bearer(accessToken).orEmpty(), sessionId) }
 
     override suspend fun listHomes(accessToken: String): ApiResult<HomeListResponse> =
@@ -107,6 +113,7 @@ class RemoteZhijiaApi(
         call { service.createHome(bearer(accessToken).orEmpty(), body) }
 
     override suspend fun getHome(accessToken: String, homeId: String): ApiResult<HomeDetail> =
+        // GET：家庭编号放查询参数 home_id
         call { service.home(bearer(accessToken).orEmpty(), homeId) }
 
     override suspend fun deleteHome(
@@ -114,17 +121,24 @@ class RemoteZhijiaApi(
         homeId: String,
         stepUpToken: String?,
     ): ApiResult<Ack> = callAck {
+        // DELETE：家庭编号放查询参数，二次验证令牌仍走原来的请求头
         service.deleteHome(bearer(accessToken).orEmpty(), stepUpToken, homeId)
     }
 
     override suspend fun openSession(accessToken: String, homeId: String, body: OpenSessionRequest) =
-        call { service.openSession(bearer(accessToken).orEmpty(), homeId, body) }
+        // POST：home_id 写入 Body，原来的 channel 等字段保留
+        call { service.openSession(bearer(accessToken).orEmpty(), body.copy(homeId = homeId)) }
 
     override suspend fun getSession(accessToken: String, homeId: String, sessionId: String) =
         call { service.commissionSession(bearer(accessToken).orEmpty(), homeId, sessionId) }
 
     override suspend fun cancelSession(accessToken: String, homeId: String, sessionId: String) =
-        call { service.cancelSession(bearer(accessToken).orEmpty(), homeId, sessionId) }
+        call {
+            service.cancelSession(
+                bearer(accessToken).orEmpty(),
+                CancelSessionRequest(homeId = homeId, sessionId = sessionId),
+            )
+        }
 
     override suspend fun allocateDeviceProgram(
         accessToken: String,
@@ -132,11 +146,14 @@ class RemoteZhijiaApi(
         sessionId: String,
         body: com.zhijia.app.data.api.model.DeviceProgramAllocateRequest,
     ) = call {
-        service.allocateDeviceProgram(bearer(accessToken).orEmpty(), homeId, sessionId, body)
+        service.allocateDeviceProgram(
+            bearer(accessToken).orEmpty(),
+            body.copy(homeId = homeId, sessionId = sessionId),
+        )
     }
 
     override suspend fun reportCommissioned(accessToken: String, homeId: String, body: CommissionedRequest) =
-        call { service.reportCommissioned(bearer(accessToken).orEmpty(), homeId, body) }
+        call { service.reportCommissioned(bearer(accessToken).orEmpty(), body.copy(homeId = homeId)) }
 
     override suspend fun listDevices(accessToken: String, homeId: String) =
         call { service.devices(bearer(accessToken).orEmpty(), homeId) }
@@ -148,7 +165,12 @@ class RemoteZhijiaApi(
         call { service.device(bearer(accessToken).orEmpty(), homeId, deviceId) }
 
     override suspend fun probeCapabilities(accessToken: String, homeId: String, deviceId: String) =
-        call { service.probe(bearer(accessToken).orEmpty(), homeId, deviceId) }
+        call {
+            service.probe(
+                bearer(accessToken).orEmpty(),
+                ProbeCapabilitiesRequest(homeId = homeId, deviceId = deviceId),
+            )
+        }
 
     override suspend fun unbindDevice(accessToken: String, homeId: String, deviceId: String, stepUpToken: String?) =
         callAck { service.unbindDevice(bearer(accessToken).orEmpty(), stepUpToken, homeId, deviceId) }
@@ -159,10 +181,16 @@ class RemoteZhijiaApi(
         deviceId: String,
         stepUpToken: String?,
         body: TransferRequest,
-    ) = call { service.transfer(bearer(accessToken).orEmpty(), stepUpToken, homeId, deviceId, body) }
+    ) = call {
+        service.transfer(
+            bearer(accessToken).orEmpty(),
+            stepUpToken,
+            body.copy(homeId = homeId, deviceId = deviceId),
+        )
+    }
 
     override suspend fun claimDevice(accessToken: String, homeId: String, body: ClaimRequest) =
-        call { service.claim(bearer(accessToken).orEmpty(), homeId, body) }
+        call { service.claim(bearer(accessToken).orEmpty(), body.copy(homeId = homeId)) }
 
     private fun bearer(accessToken: String?): String? =
         accessToken?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
@@ -323,10 +351,10 @@ private interface ZhijiaService {
         @Header("Authorization") authorization: String,
     ): retrofit2.Response<SessionListResponse>
 
-    @DELETE("auth/sessions/{id}")
+    @DELETE("auth/sessions")
     suspend fun deleteSession(
         @Header("Authorization") authorization: String,
-        @Path("id") id: String,
+        @Query("session_id") sessionId: String,
     ): retrofit2.Response<Ack>
 
     @GET("homes")
@@ -340,102 +368,93 @@ private interface ZhijiaService {
         @Body body: CreateHomeRequest,
     ): retrofit2.Response<HomeSummary>
 
-    @GET("homes/{id}")
+    @GET("homes/detail")
     suspend fun home(
         @Header("Authorization") authorization: String,
-        @Path("id") id: String,
+        @Query("home_id") homeId: String,
     ): retrofit2.Response<HomeDetail>
 
-    @DELETE("homes/{id}")
+    @DELETE("homes")
     suspend fun deleteHome(
         @Header("Authorization") authorization: String,
         @Header("X-Step-Up-Token") stepUpToken: String?,
-        @Path("id") id: String,
+        @Query("home_id") homeId: String,
     ): retrofit2.Response<Ack>
 
-    @POST("homes/{home_id}/commissioning/sessions")
+    @POST("commissioning/sessions")
     suspend fun openSession(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
         @Body body: OpenSessionRequest,
     ): retrofit2.Response<OpenSessionResponse>
 
-    @GET("homes/{home_id}/commissioning/sessions/{session_id}")
+    @GET("commissioning/sessions/detail")
     suspend fun commissionSession(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
-        @Path("session_id") sessionId: String,
+        @Query("home_id") homeId: String,
+        @Query("session_id") sessionId: String,
     ): retrofit2.Response<SessionStatusResponse>
 
-    @POST("homes/{home_id}/commissioning/sessions/{session_id}/cancel")
+    @POST("commissioning/sessions/cancel")
     suspend fun cancelSession(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
-        @Path("session_id") sessionId: String,
+        @Body body: CancelSessionRequest,
     ): retrofit2.Response<SessionStatusResponse>
 
-    @POST("homes/{home_id}/commissioning/sessions/{session_id}/device-program:allocate")
+    @POST("commissioning/sessions/device-program:allocate")
     suspend fun allocateDeviceProgram(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
-        @Path("session_id") sessionId: String,
         @Body body: com.zhijia.app.data.api.model.DeviceProgramAllocateRequest,
     ): retrofit2.Response<com.zhijia.app.data.api.model.DeviceProgramAllocateResponse>
 
-    @POST("homes/{home_id}/devices:commissioned")
+    @POST("devices:commissioned")
     suspend fun reportCommissioned(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
         @Body body: CommissionedRequest,
     ): retrofit2.Response<CommissionedResponse>
 
-    @GET("homes/{home_id}/devices")
+    @GET("devices")
     suspend fun devices(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
+        @Query("home_id") homeId: String,
     ): retrofit2.Response<DeviceListResponse>
 
-    @GET("homes/{home_id}/devices:discoverable")
+    @GET("devices:discoverable")
     suspend fun discoverableDevices(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
+        @Query("home_id") homeId: String,
     ): retrofit2.Response<DiscoverableDeviceListResponse>
 
-    @GET("homes/{home_id}/devices/{device_id}")
+    @GET("devices/detail")
     suspend fun device(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
-        @Path("device_id") deviceId: String,
+        @Query("home_id") homeId: String,
+        @Query("device_id") deviceId: String,
     ): retrofit2.Response<DeviceDetail>
 
-    @POST("homes/{home_id}/devices/{device_id}/capabilities:probe")
+    @POST("devices/capabilities:probe")
     suspend fun probe(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
-        @Path("device_id") deviceId: String,
+        @Body body: ProbeCapabilitiesRequest,
     ): retrofit2.Response<ProbeResponse>
 
-    @DELETE("homes/{home_id}/devices/{device_id}")
+    @DELETE("devices")
     suspend fun unbindDevice(
         @Header("Authorization") authorization: String,
         @Header("X-Step-Up-Token") stepUpToken: String?,
-        @Path("home_id") homeId: String,
-        @Path("device_id") deviceId: String,
+        @Query("home_id") homeId: String,
+        @Query("device_id") deviceId: String,
     ): retrofit2.Response<Ack>
 
-    @POST("homes/{home_id}/devices/{device_id}/transfer")
+    @POST("devices/transfer")
     suspend fun transfer(
         @Header("Authorization") authorization: String,
         @Header("X-Step-Up-Token") stepUpToken: String?,
-        @Path("home_id") homeId: String,
-        @Path("device_id") deviceId: String,
         @Body body: TransferRequest,
     ): retrofit2.Response<TransferResponse>
 
-    @POST("homes/{home_id}/devices:claim")
+    @POST("devices:claim")
     suspend fun claim(
         @Header("Authorization") authorization: String,
-        @Path("home_id") homeId: String,
         @Body body: ClaimRequest,
     ): retrofit2.Response<DeviceDetail>
 }

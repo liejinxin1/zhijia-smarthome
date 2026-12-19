@@ -69,18 +69,20 @@ curl -sf -X POST "http://127.0.0.1:${HTTP_PORT}/_admin/standins/${DEV_ID}/start"
   -H "X-Admin-Token: $ADMIN_TOKEN" >/tmp/smoke-start.json
 
 echo "== discoverable =="
-DISC=$(curl -sf "$BASE/homes/${HOME_ID}/devices:discoverable" -H "Authorization: Bearer $TOKEN")
+# home_id 放在查询参数里，路径不再带家庭编号
+DISC=$(curl -sf "$BASE/devices:discoverable?home_id=${HOME_ID}" -H "Authorization: Bearer $TOKEN")
 echo "$DISC" | json_data | python3 -c "import json,sys; d=json.load(sys.stdin); assert any(x['id']=='$DEV_ID' for x in d['devices']), d"
 
 echo "== commissioning =="
-SESS=$(curl -sf -X POST "$BASE/homes/${HOME_ID}/commissioning/sessions" \
+# home_id 放在 JSON Body 里
+SESS=$(curl -sf -X POST "$BASE/commissioning/sessions" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"channel":"softap"}')
+  -d "{\"home_id\":\"$HOME_ID\",\"channel\":\"softap\"}")
 SID=$(echo "$SESS" | json_data | python3 -c "import json,sys; print(json.load(sys.stdin)['session_id'])")
 CT=$(echo "$SESS" | json_data | python3 -c "import json,sys; print(json.load(sys.stdin)['commissioning_token'])")
-curl -sf -X POST "$BASE/homes/${HOME_ID}/devices:commissioned" \
+curl -sf -X POST "$BASE/devices:commissioned" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"session_id\":\"$SID\",\"commissioning_token\":\"$CT\",\"channel\":\"softap\",\"adapter\":\"lab\",\"client_device_temp_id\":\"$DEV_ID\"}" \
+  -d "{\"home_id\":\"$HOME_ID\",\"session_id\":\"$SID\",\"commissioning_token\":\"$CT\",\"channel\":\"softap\",\"adapter\":\"lab\",\"client_device_temp_id\":\"$DEV_ID\"}" \
   | tee /tmp/smoke-commissioned.json | json_data >/dev/null
 
 echo "== MQTT cmd/state round-trip =="

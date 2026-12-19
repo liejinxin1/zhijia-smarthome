@@ -151,7 +151,7 @@ adb reverse tcp:1884 tcp:1884
 在 App **设置 → App 接实验室（Wave1）** 里可切：
 
 - **Mock 内建**：`MockBackend` + `MockCommissioning`，不连 Broker（离线 / CI 兜底；Gradle 仍保留 `useMockApi` 字段）。
-- **App 接实验室**（Debug 默认）：`RemoteZhijiaApi` 连 Wave0 本机实验室 + 登录后 MQTT 订阅 `home/{homeId}/#`；配网 UI 仍走 `FakeCommissioner` 本地通道模拟，**发现列表只读产品接口** `GET /v1/homes/{home_id}/devices:discoverable`（需登录）；成功回调 `POST .../devices:commissioned`，`adapter=lab` 且 `client_device_temp_id` **必须等于仓内 id**（如 `light-002`）。**禁止** App 调用 `/_lab/*` 或 `/v1/lab/discoverable-devices` 作主发现源；Mock 内建模式仍用内存演示列表给 CI。
+- **App 接实验室**（Debug 默认）：`RemoteZhijiaApi` 连 Wave0 本机实验室 + 登录后 MQTT 订阅 `home/{homeId}/#`；配网 UI 仍走 `FakeCommissioner` 本地通道模拟，**发现列表只读产品接口** `GET /v1/devices:discoverable?home_id=`（需登录）；成功回调 `POST /v1/devices:commissioned`（`home_id` 在 Body），`adapter=lab` 且 `client_device_temp_id` **必须等于仓内 id**（如 `light-002`）。**禁止** App 调用 `/_lab/*` 或 `/v1/lab/discoverable-devices` 作主发现源；Mock 内建模式仍用内存演示列表给 CI。
 
 HTTP / MQTT **宿主机地址**与端口可在同一张卡片里修改（官方 AVD 默认可 **10.0.2.2**、HTTP **8080**、MQTT **1884**；**真机须填电脑局域网 IP**）。**改模式、宿主机或端口后会热重建** Retrofit/MQTT（见设置卡片文案，无需杀进程）。
 
@@ -166,7 +166,7 @@ HTTP / MQTT **宿主机地址**与端口可在同一张卡片里修改（官方 
 ### App 接实验室：添加替身（Parity-A）
 
 1. 在 **smarthome-lab** 按文档启动 Wave0（fake-cloud + MQTT），并用 **`/_lab/standins` 或管理脚本** 在仓内登记/启动替身（App **不**直接调 `/_lab`）。
-2. App：**App 接实验室** → 登录进家 → **添加设备** → 选 Matter / BLE 等通道 → 列表应等于 `GET /v1/homes/{home_id}/devices:discoverable` 返回的 `devices`。
+2. App：**App 接实验室** → 登录进家 → **添加设备** → 选 Matter / BLE 等通道 → 列表应等于 `GET /v1/devices:discoverable?home_id=` 返回的 `devices`。
 3. 选中一台（如 **light-002**）→ **开始绑定** → 成功后假云设备主键即为该 id；详情页可 **开锁/上锁、开灯/关灯**（MQTT `home/{homeId}/device/{deviceId}/cmd`，payload `{ "action": "unlock" }` 等）。
 4. 若列表为空：先在 lab 仓创建替身并确认其 `discoverable=true`；**不要**在 App 手填设备 id。
 
@@ -191,7 +191,7 @@ Gradle `app/build.gradle.kts` 里 **`useMockApi = true` 未删除**：仅作 CI 
 | 已属他人 / 拒绝 | `reject`（cmd 侧） | `reject` 或 `claim_denied` | 已属他人 / 转移令牌 |
 | 假云再绑预置设备 | （假云 `device_owned`） | `claim_denied` 或保持 `normal` 且上报 `serial_hint=lock-001` | 已属他人 |
 
-Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR），正文 `{ "behavior": "normal|timeout|claim_denied|reject" }`，与 `fake-devices/device.js` 环境变量一致。可选 **`POST /v1/lab/commissioning/sessions/{id}/drive`** 或 `POST .../homes/{homeId}/commissioning/sessions/{id}/drive` 触发假设备应答；App 在 `timeout` 时会轮询 `GET .../commissioning/sessions/{id}` 直至 `failed` / `commission_timeout`。
+Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR），正文 `{ "behavior": "normal|timeout|claim_denied|reject" }`，与 `fake-devices/device.js` 环境变量一致。可选 **`POST /v1/lab/commissioning/sessions/{id}/drive`** 或 `POST .../homes/{homeId}/commissioning/sessions/{id}/drive` 触发假设备应答；App 在 `timeout` 时会轮询 `GET /v1/commissioning/sessions/detail?home_id=&session_id=` 直至 `failed` / `commission_timeout`。
 
 **本机步骤（claim_denied）**：
 
@@ -208,7 +208,7 @@ Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR）�
 
 ### 双端踢端演示
 
-假云 **`DELETE /v1/auth/sessions/:id`** 会删除会话并作废该 session 的 access token。App **账号与安全** 已调用 `RemoteZhijiaApi.deleteSession`；被踢端在 **下一次受保护 API** 收到 `401` + `error.code=unauthorized` 时会 **清本地令牌并回到欢迎页**（Retrofit 统一处理 + 接实验室时每 15s `listHomes` 探测）。
+假云 **`DELETE /v1/auth/sessions?session_id=`** 会删除会话并作废该 session 的 access token。App **账号与安全** 已调用 `RemoteZhijiaApi.deleteSession`；被踢端在 **下一次受保护 API** 收到 `401` + `error.code=unauthorized` 时会 **清本地令牌并回到欢迎页**（Retrofit 统一处理 + 接实验室时每 15s `listHomes` 探测）。
 
 **两会话步骤（推荐：curl 第二会话）**：
 
@@ -226,7 +226,7 @@ Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR）�
 BASE=http://127.0.0.1:8080/v1
 # 登录 B…
 curl -s -H "Authorization: Bearer $ACCESS_B" "$BASE/homes"   # 踢前 200
-curl -s -X DELETE -H "Authorization: Bearer $ACCESS_A" "$BASE/auth/sessions/$SESSION_B"
+curl -s -X DELETE -H "Authorization: Bearer $ACCESS_A" "$BASE/auth/sessions?session_id=$SESSION_B"
 curl -s -H "Authorization: Bearer $ACCESS_B" "$BASE/homes"   # 踢后 401
 ```
 
@@ -282,7 +282,7 @@ Wi-Fi 名称和密码只进内存里的 `WifiVault`，不会出现在 `devices:c
 8. 详情里「转移设备」会再要一次验证码 `123456`，屏幕上给出 24 小时令牌。用另一个账号在「认领转移」里贴上。
 9. 「解绑设备」同样要验证码，成功后设备从家里消失，并留下 `removed` 事件。
 
-合同路径：`POST /homes/{id}/commissioning/sessions`，`POST /homes/{id}/devices:commissioned`，能力探测、解绑和转移都按冻结字段实现。
+合同路径：`POST /v1/commissioning/sessions`（`home_id` 在 Body），`POST /v1/devices:commissioned`（`home_id` 在 Body）。GET / DELETE 的家庭、会话、设备编号放在查询参数。能力探测、解绑和转移都按冻结字段实现。路径里不再放资源编号。
 
 后续 M3～M5 仍按模拟器验收：
 

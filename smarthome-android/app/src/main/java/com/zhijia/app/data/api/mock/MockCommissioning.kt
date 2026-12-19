@@ -32,6 +32,8 @@ import java.util.UUID
 
 /**
  * 配网云侧替身。不读取、不保存 Wi-Fi 密码。
+ * Mock 不拼 HTTP 路径；真接口已把 home_id / session_id / device_id 改到查询参数或 Body。
+ * 无设备时仍用内存数据演示，字段含义与 Java 真云一致。
  */
 class MockCommissioning(
     private val backend: MockBackend,

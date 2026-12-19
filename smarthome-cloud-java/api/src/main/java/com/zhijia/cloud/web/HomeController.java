@@ -82,9 +82,14 @@ public class HomeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(out);
     }
 
-    @GetMapping("/v1/homes/{homeId}")
+    // 查看某个家庭：home_id 放在查询参数 ?home_id= 后面
+    @GetMapping("/v1/homes/detail")
     @Transactional(readOnly = true)
-    public Map<String, Object> getHome(@PathVariable String homeId, HttpServletRequest request) {
+    public Map<String, Object> getHome(
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            HttpServletRequest request) {
+        // 先检查编号是否合规，再查家庭
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         HomeEntity home = homeAccess.ensureMember(ctx.user().getId(), homeId);
         if (home == null) {
@@ -100,9 +105,14 @@ public class HomeController {
         return out;
     }
 
-    @DeleteMapping("/v1/homes/{homeId}")
+    // 删除家庭：home_id 放在查询参数里，不要放到 Body
+    @DeleteMapping("/v1/homes")
     @Transactional
-    public Map<String, Object> deleteHome(@PathVariable String homeId, HttpServletRequest request) {
+    public Map<String, Object> deleteHome(
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            HttpServletRequest request) {
+        // 先检查编号是否合规，再查家庭
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
         var user = authSupport.requireStepUp(request, "step_up_delete_home");
         HomeEntity home = homeAccess.ensureMember(user.getId(), homeId);
         if (home == null) {

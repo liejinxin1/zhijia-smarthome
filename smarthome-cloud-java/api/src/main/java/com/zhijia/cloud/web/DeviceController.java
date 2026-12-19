@@ -72,9 +72,13 @@ public class DeviceController {
         this.deviceUnbindService = deviceUnbindService;
     }
 
-    public record OpenSessionIn(String channel, String hint, String client_session_id) {}
+    // POST 的家庭/会话/设备编号都放在 JSON Body 里，字段名继续用 snake_case
+    public record OpenSessionIn(String home_id, String channel, String hint, String client_session_id) {}
+
+    public record CancelSessionIn(String home_id, String session_id) {}
 
     public record CommissionedIn(
+            String home_id,
             String session_id,
             String commissioning_token,
             String channel,
@@ -87,19 +91,22 @@ public class DeviceController {
             Map<String, Object> capabilities_hint,
             String client_device_temp_id) {}
 
-    public record TransferIn(Integer expires_in) {}
+    public record ProbeIn(String home_id, String device_id) {}
 
-    public record ClaimIn(String transfer_token) {}
+    public record TransferIn(String home_id, String device_id, Integer expires_in) {}
 
-    public record DeviceProgramAllocateIn(String device_type, String name) {}
+    public record ClaimIn(String home_id, String transfer_token) {}
 
-    @PostMapping("/v1/homes/{homeId}/commissioning/sessions/{sessionId}/device-program:allocate")
+    public record DeviceProgramAllocateIn(String home_id, String session_id, String device_type, String name) {}
+
+    @PostMapping("/v1/commissioning/sessions/device-program:allocate")
     @Transactional
     public Map<String, Object> allocateDeviceProgram(
-            @PathVariable String homeId,
-            @PathVariable String sessionId,
             @RequestBody DeviceProgramAllocateIn body,
             HttpServletRequest request) {
+        // 先从 Body 取出编号并检查是否合规，再查家庭和会话
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
+        String sessionId = ResourceIds.require(body.session_id(), "session_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -149,10 +156,11 @@ public class DeviceController {
         return out;
     }
 
-    @PostMapping("/v1/homes/{homeId}/commissioning/sessions")
+    @PostMapping("/v1/commissioning/sessions")
     @Transactional
-    public Map<String, Object> openSession(
-            @PathVariable String homeId, @RequestBody OpenSessionIn body, HttpServletRequest request) {
+    public Map<String, Object> openSession(@RequestBody OpenSessionIn body, HttpServletRequest request) {
+        // 先从 Body 取出 home_id 并检查是否合规，再查家庭
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -173,10 +181,15 @@ public class DeviceController {
                 "channel", body.channel());
     }
 
-    @GetMapping("/v1/homes/{homeId}/commissioning/sessions/{sessionId}")
+    // GET：home_id、session_id 放在查询参数里
+    @GetMapping("/v1/commissioning/sessions/detail")
     @Transactional(readOnly = true)
     public Map<String, Object> getSession(
-            @PathVariable String homeId, @PathVariable String sessionId, HttpServletRequest request) {
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            @RequestParam(value = "session_id", required = false) String sessionIdRaw,
+            HttpServletRequest request) {
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
+        String sessionId = ResourceIds.require(sessionIdRaw, "session_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -194,10 +207,12 @@ public class DeviceController {
         return out;
     }
 
-    @PostMapping("/v1/homes/{homeId}/commissioning/sessions/{sessionId}/cancel")
+    @PostMapping("/v1/commissioning/sessions/cancel")
     @Transactional
-    public Map<String, Object> cancelSession(
-            @PathVariable String homeId, @PathVariable String sessionId, HttpServletRequest request) {
+    public Map<String, Object> cancelSession(@RequestBody CancelSessionIn body, HttpServletRequest request) {
+        // 取消会话原来没有 Body，现在 home_id、session_id 都放进 Body
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
+        String sessionId = ResourceIds.require(body.session_id(), "session_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -215,9 +230,12 @@ public class DeviceController {
                 "updated_at", security.utcNow().toString());
     }
 
-    @GetMapping("/v1/homes/{homeId}/devices:discoverable")
+    @GetMapping("/v1/devices:discoverable")
     @Transactional(readOnly = true)
-    public Map<String, Object> discoverable(@PathVariable String homeId, HttpServletRequest request) {
+    public Map<String, Object> discoverable(
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            HttpServletRequest request) {
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -242,15 +260,17 @@ public class DeviceController {
         return Map.of("devices", devices);
     }
 
-    @PostMapping("/v1/homes/{homeId}/devices:commissioned")
+    @PostMapping("/v1/devices:commissioned")
     @Transactional
-    public Map<String, Object> commissioned(
-            @PathVariable String homeId, @RequestBody CommissionedIn body, HttpServletRequest request) {
+    public Map<String, Object> commissioned(@RequestBody CommissionedIn body, HttpServletRequest request) {
+        // home_id 从路径改到 Body；原来 Body 里的 session_id 等业务字段保留
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
         }
-        CommissioningSessionEntity s = commissioningSessionRepository.findById(body.session_id()).orElse(null);
+        String sessionId = ResourceIds.require(body.session_id(), "session_id");
+        CommissioningSessionEntity s = commissioningSessionRepository.findById(sessionId).orElse(null);
         if (s == null || !homeId.equals(s.getHomeId())) {
             throw new ApiException("invalid_request", "配网会话无效", HttpStatus.BAD_REQUEST);
         }
@@ -318,9 +338,12 @@ public class DeviceController {
                 "capabilities_status", "ready");
     }
 
-    @GetMapping("/v1/homes/{homeId}/devices")
+    @GetMapping("/v1/devices")
     @Transactional(readOnly = true)
-    public Map<String, Object> listDevices(@PathVariable String homeId, HttpServletRequest request) {
+    public Map<String, Object> listDevices(
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            HttpServletRequest request) {
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -333,10 +356,14 @@ public class DeviceController {
         return Map.of("devices", out);
     }
 
-    @GetMapping("/v1/homes/{homeId}/devices/{deviceId}")
+    @GetMapping("/v1/devices/detail")
     @Transactional(readOnly = true)
     public Map<String, Object> getDevice(
-            @PathVariable String homeId, @PathVariable String deviceId, HttpServletRequest request) {
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            @RequestParam(value = "device_id", required = false) String deviceIdRaw,
+            HttpServletRequest request) {
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
+        String deviceId = ResourceIds.require(deviceIdRaw, "device_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -349,10 +376,12 @@ public class DeviceController {
         return deviceJson(d, st);
     }
 
-    @PostMapping("/v1/homes/{homeId}/devices/{deviceId}/capabilities:probe")
+    @PostMapping("/v1/devices/capabilities:probe")
     @Transactional(readOnly = true)
-    public Map<String, Object> probeCapabilities(
-            @PathVariable String homeId, @PathVariable String deviceId, HttpServletRequest request) {
+    public Map<String, Object> probeCapabilities(@RequestBody ProbeIn body, HttpServletRequest request) {
+        // 探测原来没有 Body，现在 home_id、device_id 放进 Body
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
+        String deviceId = ResourceIds.require(body.device_id(), "device_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -376,10 +405,15 @@ public class DeviceController {
                 "probed_at", security.utcNow().toString());
     }
 
-    @DeleteMapping("/v1/homes/{homeId}/devices/{deviceId}")
+    // DELETE：编号放查询参数，不要放到 Body
+    @DeleteMapping("/v1/devices")
     @Transactional
     public Map<String, Object> unbindDevice(
-            @PathVariable String homeId, @PathVariable String deviceId, HttpServletRequest request) {
+            @RequestParam(value = "home_id", required = false) String homeIdRaw,
+            @RequestParam(value = "device_id", required = false) String deviceIdRaw,
+            HttpServletRequest request) {
+        String homeId = ResourceIds.require(homeIdRaw, "home_id");
+        String deviceId = ResourceIds.require(deviceIdRaw, "device_id");
         var user = authSupport.requireStepUp(request, "step_up_unbind_device");
         if (homeAccess.ensureMember(user.getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -392,13 +426,14 @@ public class DeviceController {
         return Map.of("ok", true, "removed", true, "device_id", deviceId);
     }
 
-    @PostMapping("/v1/homes/{homeId}/devices/{deviceId}/transfer")
+    @PostMapping("/v1/devices/transfer")
     @Transactional
     public Map<String, Object> transferDevice(
-            @PathVariable String homeId,
-            @PathVariable String deviceId,
-            @RequestBody(required = false) TransferIn body,
+            @RequestBody TransferIn body,
             HttpServletRequest request) {
+        // home_id、device_id 从路径改到 Body；expires_in 仍是原来的业务字段
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
+        String deviceId = ResourceIds.require(body.device_id(), "device_id");
         var user = authSupport.requireStepUp(request, "step_up_transfer_device");
         if (homeAccess.ensureMember(user.getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);
@@ -407,7 +442,7 @@ public class DeviceController {
         if (d == null || !homeId.equals(d.getHomeId())) {
             throw new ApiException("not_found", "设备不存在", HttpStatus.NOT_FOUND);
         }
-        int expiresIn = body != null && body.expires_in() != null ? body.expires_in() : 86400;
+        int expiresIn = body.expires_in() != null ? body.expires_in() : 86400;
         String token = urlSafeToken(32);
         Instant exp = security.utcNow().plusSeconds(expiresIn);
         TransferTokenEntity tt = new TransferTokenEntity();
@@ -419,13 +454,14 @@ public class DeviceController {
         return Map.of(
                 "transfer_token", token,
                 "expires_at", exp.toString(),
-                "redeem_url_hint", "/v1/homes/" + homeId + "/devices:claim");
+                "redeem_url_hint", "/v1/devices:claim");
     }
 
-    @PostMapping("/v1/homes/{homeId}/devices:claim")
+    @PostMapping("/v1/devices:claim")
     @Transactional
-    public Map<String, Object> claimDevice(
-            @PathVariable String homeId, @RequestBody ClaimIn body, HttpServletRequest request) {
+    public Map<String, Object> claimDevice(@RequestBody ClaimIn body, HttpServletRequest request) {
+        // home_id 从路径改到 Body；transfer_token 仍是原来的业务字段
+        String homeId = ResourceIds.require(body.home_id(), "home_id");
         AuthSupport.UserSessionCtx ctx = authSupport.getCurrentUser(request);
         if (homeAccess.ensureMember(ctx.user().getId(), homeId) == null) {
             throw new ApiException("not_found", "家庭不存在", HttpStatus.NOT_FOUND);

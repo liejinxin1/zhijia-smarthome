@@ -205,6 +205,7 @@ class MockBackend(
     }
 
     override suspend fun deleteSession(accessToken: String, sessionId: String): ApiResult<Ack> {
+        // Mock 不走 HTTP 路径。真接口里 session_id 放在 DELETE 查询参数，这里仍用同一个编号做演示。
         synchronized(this) {
             val access = authorized(accessToken) ?: return fail("unauthorized", 401, "登录已失效")
             val target = sessions.find { it.id == sessionId && it.userId == access.userId }
@@ -246,6 +247,7 @@ class MockBackend(
     }
 
     override suspend fun getHome(accessToken: String, homeId: String): ApiResult<HomeDetail> {
+        // Mock 不走 HTTP 路径。真接口里 home_id 放在 GET 查询参数。
         synchronized(this) {
             val access = authorized(accessToken) ?: return fail("unauthorized", 401, "登录已失效")
             val home = homes.find { it.id == homeId } ?: return fail("not_found", 404, "找不到该家庭")
@@ -269,6 +271,7 @@ class MockBackend(
         homeId: String,
         stepUpToken: String?,
     ): ApiResult<Ack> {
+        // Mock 不走 HTTP 路径。真接口里 home_id 放在 DELETE 查询参数，不放 Body。
         synchronized(this) {
             val access = authorized(accessToken) ?: return fail("unauthorized", 401, "登录已失效")
             val home = homes.find { it.id == homeId } ?: return fail("not_found", 404, "找不到该家庭")
