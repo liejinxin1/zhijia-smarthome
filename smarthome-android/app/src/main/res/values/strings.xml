@@ -38,15 +38,14 @@
     <string name="settings_version_body">%1$s</string>
 
     <string name="settings_debug_backend_title">App 接实验室（Wave1）</string>
-    <string name="settings_debug_backend_body">Mock 内建：离线 / CI，走 MockBackend。App 接实验室：Retrofit 连本机实验室（Wave0），配网成功打真 HTTP devices:commissioned，MQTT 订 home/{homeId}/#。改选项后会热重建实例。</string>
-    <string name="settings_backend_mock">Mock 内建</string>
+    <string name="settings_debug_backend_body">Retrofit 连实验室或真云 HTTP，配网成功走 devices:commissioned，MQTT 订 home/{homeId}/#。改宿主机或端口后会热重建实例。</string>
     <string name="settings_backend_lab">App 接实验室</string>
     <string name="settings_backend_selected">当前</string>
     <string name="settings_lab_host">实验室宿主机（真机填电脑局域网 IP；官方 AVD 可留空用 10.0.2.2；雷电 adb reverse 用 127.0.0.1）</string>
     <string name="settings_http_port">实验室 HTTP 端口（smarthome-cloud 默认真云 18080；旧 Wave0 实验室 8080。保存后不会因升级自动改动）</string>
     <string name="settings_mqtt_port">MQTT 端口（smarthome-cloud 默认真云映射 1884）</string>
     <string name="settings_api_base_preview">当前 baseUrl：%1$s</string>
-    <string name="settings_backend_hot_reload_hint">切换 Mock / App 接实验室或改宿主机 / 端口后会立即热重建 Retrofit 与 MQTT（无需杀进程）。请仍保持 Wave0 映射与 adb reverse 端口一致。</string>
+    <string name="settings_backend_hot_reload_hint">改宿主机或端口后会立即热重建 Retrofit 与 MQTT（无需杀进程）。请保持 docker 映射与 adb reverse 端口一致。</string>
     <string name="settings_backend_applied">后端已热切换，HTTP/MQTT 已按当前设置重建。</string>
     <string name="mqtt_disconnected_banner">MQTT 未连接：请检查本机实验室 Broker、adb reverse 与 App 接实验室端口。</string>
     <string name="mqtt_state_line">MQTT 状态：%1$s</string>

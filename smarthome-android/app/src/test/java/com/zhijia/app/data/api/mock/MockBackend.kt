@@ -27,7 +27,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
- * 本地合同替身。固定验证码 123456。
+ * 单元测试用 Auth/Home 替身（仅 test 源码）。固定验证码 123456。
  * 000000 错码，111111 过期，999999 锁定。
  * +8613800000000 / rate@test.com 发码频控。
  * +8613800000001 / down@test.com 模拟网络失败。

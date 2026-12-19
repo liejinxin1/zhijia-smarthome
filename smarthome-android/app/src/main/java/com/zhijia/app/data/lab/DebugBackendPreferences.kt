@@ -1,17 +1,13 @@
 package com.zhijia.app.data.lab
 
 import android.content.Context
-import com.zhijia.app.BuildConfig
 
 /**
- * App 接实验室（Wave1）：Debug 后端模式与 Wave0 HTTP/MQTT 端口。
- * 默认 Debug 包走 App 接实验室；[BuildConfig.USE_MOCK_API] 仍保留作 Gradle 兜底说明。
+ * App 接实验室（Wave1）：Debug 宿主机与 Wave0 HTTP/MQTT 端口。
+ * 所有构建默认并固定走 RemoteZhijiaApi + MQTT。
  */
 enum class BackendMode {
-    /** 内建 MockBackend + MockCommissioning，离线 / CI 验收。 */
-    MOCK_BUILTIN,
-
-    /** App 接实验室（Wave1）：Retrofit + MQTT，对接本机实验室（Wave0）。 */
+    /** App 接实验室：Retrofit + MQTT，对接本机实验室或真云。 */
     LOCAL_FAKE_CLOUD,
 }
 
@@ -21,6 +17,9 @@ class DebugBackendPreferences(context: Context) {
     fun getMode(): BackendMode {
         val raw = prefs.getString(KEY_MODE, null)
         if (raw != null) {
+            if (raw == LEGACY_MOCK_BUILTIN) {
+                return BackendMode.LOCAL_FAKE_CLOUD
+            }
             return runCatching { BackendMode.valueOf(raw) }.getOrDefault(defaultMode())
         }
         return defaultMode()
@@ -30,13 +29,8 @@ class DebugBackendPreferences(context: Context) {
         prefs.edit().putString(KEY_MODE, mode.name).apply()
     }
 
-    fun getHttpPort(): Int {
-        val default = when (getMode()) {
-            BackendMode.LOCAL_FAKE_CLOUD -> DEFAULT_HTTP_PORT_REAL_CLOUD
-            BackendMode.MOCK_BUILTIN -> DEFAULT_HTTP_PORT_LAB_LEGACY
-        }
-        return prefs.getInt(KEY_HTTP_PORT, default).coerceIn(1, 65535)
-    }
+    fun getHttpPort(): Int =
+        prefs.getInt(KEY_HTTP_PORT, DEFAULT_HTTP_PORT_REAL_CLOUD).coerceIn(1, 65535)
 
     /** 用户是否在设置里保存过 HTTP 端口（保存后不会随版本默认变更自动改写）。 */
     fun hasUserSavedHttpPort(): Boolean = prefs.contains(KEY_HTTP_PORT)
@@ -62,20 +56,16 @@ class DebugBackendPreferences(context: Context) {
         prefs.edit().putString(KEY_LAB_HOST, host.trim()).apply()
     }
 
-    fun usesBuiltInMock(): Boolean = getMode() == BackendMode.MOCK_BUILTIN
-
-    fun usesLocalFakeCloud(): Boolean = getMode() == BackendMode.LOCAL_FAKE_CLOUD
+    fun usesLocalFakeCloud(): Boolean = true
 
     fun apiBaseUrl(): String = LabEndpoints.httpBaseUrl(getHttpPort(), getLabHost())
 
     fun mqttBrokerUrl(): String = LabEndpoints.mqttBrokerUrl(getMqttPort(), getLabHost())
 
-    private fun defaultMode(): BackendMode =
-        if (BuildConfig.DEBUG) BackendMode.LOCAL_FAKE_CLOUD else BackendMode.MOCK_BUILTIN
+    private fun defaultMode(): BackendMode = BackendMode.LOCAL_FAKE_CLOUD
 
     companion object {
-        /** smarthome-lab Wave0 等旧实验室 HTTP 映射 */
-        const val DEFAULT_HTTP_PORT_LAB_LEGACY = 8080
+        private const val LEGACY_MOCK_BUILTIN = "MOCK_BUILTIN"
         /** smarthome-cloud docker-compose 默认 ${HTTP_PORT:-18080}:8000 */
         const val DEFAULT_HTTP_PORT_REAL_CLOUD = 18080
         /** 与 smarthome-cloud docker-compose 默认宿主机映射 ${MQTT_PORT:-1884}:1883 一致 */

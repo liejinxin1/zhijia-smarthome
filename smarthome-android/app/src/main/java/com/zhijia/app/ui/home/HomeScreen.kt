@@ -25,8 +25,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.mock.EmptyDeviceRepository
-import com.zhijia.app.data.mock.MockDeviceRepository
 import com.zhijia.app.data.model.Device
+import com.zhijia.app.data.model.DeviceKind
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
@@ -45,12 +45,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HomeViewModel = viewModel(
-        key = if (labMode) "home-lab" else "home-mock",
-        factory = GraphFactory {
-            HomeViewModel(
-                if (labMode) EmptyDeviceRepository() else MockDeviceRepository(),
-            )
-        },
+        key = "home-cloud",
+        factory = GraphFactory { HomeViewModel(EmptyDeviceRepository()) },
     )
     HomeContent(
         homeName = homeName,
@@ -221,13 +217,18 @@ private fun CloudDeviceListCard(
     }
 }
 
+private fun previewSampleDevices(): List<Device> = listOf(
+    Device("light-living", "客厅主灯", "客厅", DeviceKind.Light, online = true, isOn = true),
+    Device("ac-master", "主卧空调", "主卧", DeviceKind.AirConditioner, online = true, isOn = true),
+)
+
 @Preview(showBackground = true)
 @Composable
 private fun HomeContentPreview() {
     ZhijiaTheme {
         HomeContent(
             homeName = "示范家庭",
-            devices = MockDeviceRepository().loadDevices(),
+            devices = previewSampleDevices(),
             cloudDevices = emptyList(),
             cloudTitle = { it.id },
             cloudRoom = { null },
