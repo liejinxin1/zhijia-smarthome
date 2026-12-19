@@ -2,39 +2,25 @@ package com.zhijia.app.data.provision
 
 import com.zhijia.app.data.lab.LabDiscoverableEntry
 import com.zhijia.app.data.lab.LabDiscoverableStore
-import com.zhijia.app.data.lab.DebugBackendPreferences
 
 /**
- * App 接实验室：发现列表与 serial_hint 来自 lab 可发现替身仓；Mock 内建仍走 [InMemoryFakeCommissioner]。
+ * App 接实验室：发现列表与 serial_hint 来自云端可发现设备仓。
  */
 class LabDiscoverableFakeCommissioner(
-    private val debugBackend: DebugBackendPreferences,
     private val discoverableStore: LabDiscoverableStore,
-    private val mockCommissioner: InMemoryFakeCommissioner,
+    override val wifiVault: WifiVault = WifiVault(),
 ) : FakeCommissioner {
-    override val channels: Set<CommissionChannel> = mockCommissioner.channels
-    override val wifiVault: WifiVault = mockCommissioner.wifiVault
+    override val channels: Set<CommissionChannel> = CommissionChannel.entries.toSet()
 
-    override fun discover(channel: CommissionChannel): List<MockDevice> {
-        if (!debugBackend.usesLocalFakeCloud()) {
-            return mockCommissioner.discover(channel)
-        }
-        return discoverableStore.entriesFor(channel).map { it.toMockDevice() }
-    }
+    override fun discover(channel: CommissionChannel): List<MockDevice> =
+        discoverableStore.entriesFor(channel).map { it.toMockDevice() }
 
     override fun run(request: LocalRunRequest): LocalRunResult {
-        if (!debugBackend.usesLocalFakeCloud()) {
-            return mockCommissioner.run(request)
-        }
-        return runLabLocal(request)
-    }
-
-    private fun runLabLocal(request: LocalRunRequest): LocalRunResult {
         if (request.outcome != LocalOutcome.Success) {
             return LocalRunResult(outcome = request.outcome)
         }
         if (request.channel == CommissionChannel.Matter &&
-            request.hint == InMemoryFakeCommissioner.INVALID_CODE
+            request.hint == INVALID_MATTER_CODE
         ) {
             return LocalRunResult(outcome = LocalOutcome.InvalidCode)
         }
@@ -81,5 +67,10 @@ class LabDiscoverableFakeCommissioner(
             type.contains("curtain") || id.startsWith("curtain-") -> mapOf("position" to true)
             else -> emptyMap()
         }
+    }
+
+    companion object {
+        /** Matter 无效配对码，用于本地校验分支（与历史内建 Mock 约定一致）。 */
+        const val INVALID_MATTER_CODE = "00000000000"
     }
 }

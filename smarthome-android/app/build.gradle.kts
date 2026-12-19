@@ -7,7 +7,7 @@ android {
     namespace = "com.zhijia.app"
     compileSdk = 37
 
-    // USE_MOCK_API 保留作 Gradle/CI 说明；Debug 可在设置里切「Mock 内建」或「App 接实验室（Wave1）」。
+    // USE_MOCK_API 保留作 Gradle/CI 说明；运行时一律 RemoteZhijiaApi / MQTT。
     val useMockApi = true
     val apiBaseUrl = "http://10.0.2.2:8080/v1/"
 

@@ -96,7 +96,7 @@ fun AuthFlow() {
                 onSubmit = viewModel::verify,
                 onResend = viewModel::sendCode,
                 onBack = { navController.popBackStack() },
-                showMockOtpHint = graph.debugBackend.usesBuiltInMock(),
+                showMockOtpHint = false,
                 showLabOtpHint = graph.debugBackend.usesLocalFakeCloud(),
             )
         }

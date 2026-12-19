@@ -5,7 +5,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.zhijia.app.data.api.CommissioningApi
-import com.zhijia.app.data.api.mock.MockBackend
 import com.zhijia.app.data.lab.DebugBackendPreferences
 import com.zhijia.app.data.lab.DeviceMqttStateHub
 import com.zhijia.app.data.lab.LabBehaviorClient
@@ -16,10 +15,7 @@ import com.zhijia.app.data.deviceprogram.BleDirectRepository
 import com.zhijia.app.data.deviceprogram.DeviceProgramCloudProvisioner
 import com.zhijia.app.data.deviceprogram.ble.BleDeviceProgramServer
 import com.zhijia.app.data.deviceprogram.DeviceSimulationRepository
-import com.zhijia.app.data.provision.DeviceCatalog
 import com.zhijia.app.data.provision.FakeCommissioner
-import com.zhijia.app.data.provision.FakeEventBus
-import com.zhijia.app.data.provision.InMemoryFakeCommissioner
 import com.zhijia.app.data.provision.LabDiscoverableFakeCommissioner
 import com.zhijia.app.data.provision.LocalPresentation
 import com.zhijia.app.data.provision.SimulatorPreferences
@@ -60,13 +56,10 @@ class AppGraph(context: Context) {
     val deviceCacheStore = PreferencesDeviceCacheStore(appContext)
     val roomStore = PreferencesRoomStore(appContext)
     val presentation = LocalPresentation(presentationStore)
-    val lifecycleBus = FakeEventBus()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope)
     val mqttHub = DeviceMqttStateHub(debugBackend, scope)
     val session: AuthSession
-    private val mockBackend = MockBackend()
-    private val catalog = DeviceCatalog()
     private val backend: AppBackendHolder
 
     private val _backendGeneration = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -81,17 +74,8 @@ class AppGraph(context: Context) {
     init {
         val device = AndroidDeviceIdentity(appContext)
         val store = EncryptedSessionStore(appContext)
-        commissioner = LabDiscoverableFakeCommissioner(
-            debugBackend = debugBackend,
-            discoverableStore = labDiscoverableStore,
-            mockCommissioner = InMemoryFakeCommissioner(catalog),
-        )
-        backend = AppBackendHolder(
-            debugBackend = debugBackend,
-            mockBackend = mockBackend,
-            catalog = catalog,
-            lifecycleBus = lifecycleBus,
-        )
+        commissioner = LabDiscoverableFakeCommissioner(discoverableStore = labDiscoverableStore)
+        backend = AppBackendHolder(debugBackend = debugBackend)
         session = AuthSession(
             store = store,
             apis = backend,
@@ -122,7 +106,7 @@ class AppGraph(context: Context) {
     }
 
     /**
-     * 设置里切换 Mock / App 接实验室或改宿主机 / 端口后立即生效，重建 Retrofit / MQTT。
+     * 设置里改宿主机 / 端口后立即生效，重建 Retrofit / MQTT。
      */
     fun applyDebugBackendChange() {
         backend.rebuild()
