@@ -56,7 +56,7 @@ HTTP 状态码仍表示传输/授权语义（如 `200`、`201`、`401`）。
 | `GET /v1/health` | 负载均衡/探活用原始 JSON：`{ "status": "ok", "base": "/v1", ... }` |
 | `/_admin/**` | 管理接口，保持原返回形状，便于脚本与替身运维 |
 
-## 设备解绑（`DELETE /v1/homes/{homeId}/devices/{deviceId}`）
+## 设备解绑（`DELETE /v1/devices?home_id=...&device_id=...`）
 
 成功时 `data` 示例：`{ "ok": true, "removed": true, "device_id": "dp-..." }`。
 
