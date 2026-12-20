@@ -22,7 +22,7 @@ import com.zhijia.app.R
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.ui.settings.DebugBackendPanel
 import com.zhijia.app.ui.settings.DebugBackendUiState
-import androidx.compose.material3.Button
+import com.zhijia.app.ui.theme.ZhijiaButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +68,7 @@ fun DebugLabSettingsScreen(
             )
             if (onEnterDeviceProgram != null) {
                 Text(text = stringResource(R.string.device_program_lab_intro))
-                Button(onClick = {
+                ZhijiaButton(onClick = {
                     graph.enterDeviceProgramMode()
                     onEnterDeviceProgram()
                 }) {

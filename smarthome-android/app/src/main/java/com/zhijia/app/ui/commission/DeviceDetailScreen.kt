@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +35,9 @@ import com.zhijia.app.data.model.tsl.ThingSpec
 import com.zhijia.app.ui.auth.InlineError
 import com.zhijia.app.ui.auth.LoadingButton
 import com.zhijia.app.ui.component.tsl.TslDynamicPanel
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,7 +189,7 @@ fun DeviceDetailScreen(
                     title = { Text(stringResource(R.string.account_unbind)) },
                     text = { Text(stringResource(R.string.unbind_confirm_message, localName ?: detail?.name ?: "")) },
                     confirmButton = {
-                        Button(
+                        ZhijiaButton(
                             onClick = {
                                 showUnbindConfirmDialog = false
                                 onUnbind()
@@ -199,16 +200,16 @@ fun DeviceDetailScreen(
                         }
                     },
                     dismissButton = {
-                        androidx.compose.material3.TextButton(onClick = { showUnbindConfirmDialog = false }) {
+                        ZhijiaTextButton(onClick = { showUnbindConfirmDialog = false }) {
                             Text(stringResource(R.string.cancel))
                         }
                     },
                 )
             }
 
-            androidx.compose.material3.TextButton(onClick = onFailNext) { Text(stringResource(R.string.fail_next_probe)) }
-            androidx.compose.material3.TextButton(onClick = onTransfer) { Text(stringResource(R.string.transfer_device)) }
-            OutlinedButton(
+            ZhijiaTextButton(onClick = onFailNext) { Text(stringResource(R.string.fail_next_probe)) }
+            ZhijiaTextButton(onClick = onTransfer) { Text(stringResource(R.string.transfer_device)) }
+            ZhijiaOutlinedButton(
                 onClick = { showUnbindConfirmDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),

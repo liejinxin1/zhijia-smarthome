@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -36,6 +34,8 @@ import com.zhijia.app.data.model.tsl.DataType
 import com.zhijia.app.data.model.tsl.PropertySpec
 import com.zhijia.app.data.model.tsl.ThingSpec
 import kotlin.math.roundToInt
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
 
 /**
  * 通用物模型动态控制与读数面板。
@@ -383,7 +383,7 @@ private fun ActionButton(
     onClick: () -> Unit,
 ) {
     if (spec.isDangerous) {
-        Button(
+        ZhijiaButton(
             onClick = onClick,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
@@ -393,7 +393,7 @@ private fun ActionButton(
             Text(spec.name)
         }
     } else {
-        OutlinedButton(onClick = onClick) {
+        ZhijiaOutlinedButton(onClick = onClick) {
             Text(spec.name)
         }
     }

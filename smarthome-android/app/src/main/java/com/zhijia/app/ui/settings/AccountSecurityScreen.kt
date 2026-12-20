@@ -17,10 +17,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,8 @@ import com.zhijia.app.R
 import com.zhijia.app.data.api.model.SessionInfo
 import com.zhijia.app.data.time.ShanghaiTime
 import com.zhijia.app.ui.auth.InlineError
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +66,7 @@ fun AccountSecurityScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onRefresh, enabled = !loading) {
+                    ZhijiaTextButton(onClick = onRefresh, enabled = !loading) {
                         Text(stringResource(R.string.account_refresh))
                     }
                 },
@@ -101,7 +101,7 @@ fun AccountSecurityScreen(
                 SessionCard(item = item, onKick = { pendingKick = item.id })
             }
             InlineError(error)
-            OutlinedButton(onClick = { confirmLogout = true }, modifier = Modifier.fillMaxWidth()) {
+            ZhijiaOutlinedButton(onClick = { confirmLogout = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.account_logout))
             }
             DangerCard(
@@ -127,13 +127,13 @@ fun AccountSecurityScreen(
                 Text(stringResource(R.string.account_kick_body, kickTarget.deviceName ?: kickTarget.deviceId))
             },
             confirmButton = {
-                TextButton(onClick = {
+                ZhijiaTextButton(onClick = {
                     pendingKick = null
                     onKick(kickTarget)
                 }) { Text(stringResource(R.string.account_kick_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingKick = null }) { Text(stringResource(R.string.account_cancel)) }
+                ZhijiaTextButton(onClick = { pendingKick = null }) { Text(stringResource(R.string.account_cancel)) }
             },
         )
     }
@@ -143,13 +143,13 @@ fun AccountSecurityScreen(
             title = { Text(stringResource(R.string.account_logout_title)) },
             text = { Text(stringResource(R.string.account_logout_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ZhijiaTextButton(onClick = {
                     confirmLogout = false
                     onLogout()
                 }) { Text(stringResource(R.string.account_logout)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.account_cancel)) }
+                ZhijiaTextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.account_cancel)) }
             },
         )
     }
@@ -159,13 +159,13 @@ fun AccountSecurityScreen(
             title = { Text(stringResource(R.string.account_delete_home)) },
             text = { Text(stringResource(R.string.account_delete_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                ZhijiaTextButton(onClick = {
                     confirmDelete = false
                     onDeleteHome()
                 }) { Text(stringResource(R.string.account_delete_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.account_cancel)) }
+                ZhijiaTextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.account_cancel)) }
             },
         )
     }
@@ -193,7 +193,7 @@ private fun SessionCard(item: SessionInfo, onKick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onKick) {
+            ZhijiaTextButton(onClick = onKick) {
                 Text(
                     stringResource(
                         if (item.isCurrent) R.string.account_kick_self else R.string.account_kick,
@@ -218,7 +218,7 @@ private fun DangerCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onClick) { Text(action) }
+            ZhijiaTextButton(onClick = onClick) { Text(action) }
         }
     }
 }

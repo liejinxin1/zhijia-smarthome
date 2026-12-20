@@ -14,7 +14,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import com.zhijia.app.data.model.Device
 import com.zhijia.app.data.model.DeviceKind
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.ui.theme.ZhijiaTheme
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @Composable
 fun HomeScreen(
@@ -114,7 +114,7 @@ private fun HomeContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onAddDevice) { Text(stringResource(R.string.add_device)) }
+            ZhijiaTextButton(onClick = onAddDevice) { Text(stringResource(R.string.add_device)) }
             mqttAlert?.let { alert ->
                 Text(
                     text = alert,

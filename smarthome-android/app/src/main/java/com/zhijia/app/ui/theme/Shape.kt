@@ -5,9 +5,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * CoShell 圆角：截图主按钮圆角约为按钮高度的四分之一。
- * Material3 默认填充按钮高约 40dp，此处 [small]=12dp 作按钮与 [OutlinedTextField] 默认形；
- * [medium]=16dp 作 [Card] 等卡片默认形。
+ * CoShell 圆角（截图取样近似）：主按钮圆角约为按钮高度的四分之一。
+ * [small]=12dp 供 [OutlinedTextField] 与 [ZhijiaButtonShape] 使用；
+ * Material3 1.4 的 [androidx.compose.material3.Button] 默认仍是胶囊形，须用 [ZhijiaButton] 封装。
+ * [medium]=16dp 为 [Card] 默认形，会读取本主题 [Shapes.medium]。
  */
 val ZhijiaShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
