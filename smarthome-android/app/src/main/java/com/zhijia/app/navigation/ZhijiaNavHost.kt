@@ -447,6 +447,7 @@ fun ZhijiaNavHost(
                 },
             )
             DeviceDetailScreen(
+                controlLayout = viewModel.controlLayout(),
                 detail = viewModel.detail,
                 localName = viewModel.localName(),
                 localRoom = viewModel.localRoom(),
@@ -455,10 +456,11 @@ fun ZhijiaNavHost(
                 mqttEventLine = viewModel.lastMqttEventLine,
                 showCloudDependentBanner = viewModel.showCloudDependentBanner(),
                 showGatewayBanner = viewModel.showGatewayBanner(),
-                showLockControls = viewModel.showLockControls(),
-                showLightControls = viewModel.showLightControls(),
                 lockUnlocked = viewModel.lockIsUnlocked(),
                 lightOn = viewModel.lightIsOn(),
+                brightnessPercent = viewModel.brightnessPercent(),
+                targetTemperature = viewModel.targetTemperature(),
+                acPowerOn = viewModel.acPowerOn(),
                 commandMessage = viewModel.commandMessage,
                 accessSample = viewModel.accessSample,
                 error = viewModel.error,

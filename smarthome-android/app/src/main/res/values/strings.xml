@@ -17,6 +17,10 @@
     <string name="home_status_devices">%1$d 台设备</string>
     <string name="home_status_online">%1$d 台在线</string>
     <string name="home_section_scenes">场景</string>
+    <string name="home_scenes_empty">还没有场景</string>
+    <string name="device_light_intensity">亮度</string>
+    <string name="device_ac_power">空调</string>
+    <string name="device_ac_adjust">调节</string>
     <string name="home_section_frequent">常用设备</string>
     <string name="home_summary">%1$d 台设备 · %2$d 台在线</string>
     <string name="home_empty">还没有设备</string>

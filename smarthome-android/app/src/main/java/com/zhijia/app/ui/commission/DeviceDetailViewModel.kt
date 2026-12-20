@@ -10,6 +10,8 @@ import com.zhijia.app.data.api.CommissioningApi
 import com.zhijia.app.data.commission.DeviceDetailRepository
 import com.zhijia.app.data.api.model.DeviceDetail
 import com.zhijia.app.data.lab.DeviceMqttStateHub
+import com.zhijia.app.data.model.tsl.AccessMode
+import com.zhijia.app.data.model.tsl.DeviceCategory
 import com.zhijia.app.data.model.tsl.StandardDeviceRegistry
 import com.zhijia.app.data.model.tsl.ThingSpec
 import com.zhijia.app.data.provision.LocalPresentation
@@ -30,6 +32,7 @@ class DeviceDetailViewModel(
     private val deviceId: String,
 ) : ViewModel() {
     var detail by mutableStateOf<DeviceDetail?>(null)
+    var deviceMissing by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
     var accessSample by mutableStateOf<String?>(null)
@@ -132,6 +135,7 @@ class DeviceDetailViewModel(
         viewModelScope.launch {
             loading = true
             error = null
+            deviceMissing = false
             val homeId = session.currentHomeId()
             val access = session.authorizedAccess()
             if (homeId == null || access == null) {
@@ -154,12 +158,82 @@ class DeviceDetailViewModel(
                 }
             }
             when (val loaded = repository.loadDetail(deviceId)) {
-                is ApiResult.Ok -> detail = loaded.value
-                is ApiResult.Err -> error = messages.of(loaded.error)
+                is ApiResult.Ok -> {
+                    val currentHome = session.currentHomeId()
+                    if (currentHome != null && loaded.value.homeId != currentHome) {
+                        deviceMissing = true
+                        detail = null
+                    } else {
+                        detail = loaded.value
+                        deviceMissing = false
+                    }
+                }
+                is ApiResult.Err -> {
+                    if (loaded.error.code == "device_not_found" ||
+                        loaded.error.httpStatus == 404
+                    ) {
+                        deviceMissing = true
+                        detail = null
+                    } else {
+                        error = messages.of(loaded.error)
+                    }
+                }
             }
             mqttStateLine = mqttHub.liveState(deviceId)?.summary
             loading = false
         }
+    }
+
+    fun controlLayout(): DeviceControlLayout {
+        if (deviceMissing) return DeviceControlLayout.Missing
+        val spec = thingSpec
+        if (spec.category == DeviceCategory.Lock || isLockKind()) {
+            return DeviceControlLayout.Lock
+        }
+        if (spec.category == DeviceCategory.AirConditioner || isAcKind()) {
+            if (hasWritableTargetTemp()) return DeviceControlLayout.AirConditioner
+        }
+        if (spec.category == DeviceCategory.Light ||
+            spec.category == DeviceCategory.FanLight ||
+            isLightKind()
+        ) {
+            return if (hasWritableBrightness()) {
+                DeviceControlLayout.LightWithBrightness
+            } else {
+                DeviceControlLayout.LightPowerOnly
+            }
+        }
+        return DeviceControlLayout.Generic
+    }
+
+    fun hasWritableBrightness(): Boolean =
+        thingSpec.properties.any { it.id == "brightness" && it.access == AccessMode.ReadWrite }
+
+    fun hasWritableTargetTemp(): Boolean =
+        thingSpec.properties.any {
+            (it.id == "target_temp" || it.id == "target_temperature") &&
+                it.access == AccessMode.ReadWrite
+        }
+
+    fun brightnessPercent(): Int {
+        val raw = liveValues["brightness"] ?: liveValues["light_brightness"]
+        return when (raw) {
+            is Number -> raw.toInt().coerceIn(1, 100)
+            else -> if (lightIsOn()) 100 else 1
+        }
+    }
+
+    fun targetTemperature(): Int {
+        val raw = liveValues["target_temp"] ?: liveValues["target_temperature"]
+        return when (raw) {
+            is Number -> raw.toInt().coerceIn(16, 30)
+            else -> 24
+        }
+    }
+
+    fun acPowerOn(): Boolean {
+        val raw = liveValues["power"] ?: liveValues["on"]
+        return raw == true || raw.toString() == "true" || raw == 1.0
     }
 
     fun failNextProbe() {
@@ -204,12 +278,16 @@ class DeviceDetailViewModel(
     }
 
     fun toggleLock() {
-        viewModelScope.launch {
-            commandMessage = null
-            val homeId = session.currentHomeId() ?: return@launch
-            val action = if (lockIsUnlocked()) "lock" else "unlock"
-            val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
-            commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+        if (labMode()) {
+            viewModelScope.launch {
+                commandMessage = null
+                val homeId = session.currentHomeId() ?: return@launch
+                val action = if (lockIsUnlocked()) "lock" else "unlock"
+                val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
+                commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+            }
+        } else {
+            setProperty("locked", lockIsUnlocked())
         }
     }
 
@@ -231,6 +309,16 @@ class DeviceDetailViewModel(
             mqttHub.liveState(deviceId)?.fields?.containsKey("lock_state") == true ||
             mqttHub.liveState(deviceId)?.fields?.containsKey("locked") == true ||
             detail?.capabilities?.containsKey("locked") == true
+    }
+
+    fun isAcKind(): Boolean {
+        val id = deviceId.lowercase()
+        if (id.startsWith("ac-") || id.startsWith("air")) return true
+        if (id.startsWith("dp-") && detail?.model?.contains("AC", ignoreCase = true) == true) return true
+        val caps = detail?.capabilities.orEmpty()
+        val live = mqttHub.liveState(deviceId)?.fields.orEmpty()
+        return caps.containsKey("target_temp") || caps.containsKey("target_temperature") ||
+            live.containsKey("target_temp") || live.containsKey("target_temperature")
     }
 
     private fun isLightKind(): Boolean {

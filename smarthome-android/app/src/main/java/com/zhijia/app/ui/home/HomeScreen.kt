@@ -33,7 +33,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.mock.EmptyDeviceRepository
-import com.zhijia.app.data.mock.mockScenes
 import com.zhijia.app.data.model.Device
 import com.zhijia.app.data.model.DeviceKind
 import com.zhijia.app.di.GraphFactory
@@ -126,7 +125,7 @@ private fun HomeContent(
         onCloudPowerChange = onCloudPowerChange,
         onLocalPowerChange = onPowerChange,
     )
-    val scenes = mockScenes()
+    val scenes = emptyList<com.zhijia.app.data.model.Scene>()
     val scope = rememberCoroutineScope()
     val pendingTemplate = stringResource(R.string.scene_pending)
     val headerTitle = homeName.ifBlank { stringResource(R.string.home_default_name) }
@@ -199,18 +198,29 @@ private fun HomeContent(
                 modifier = Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp),
             )
         }
-        items(scenes, key = { it.id }) { scene ->
-            HomeSceneRow(
-                scene = scene,
-                onActivate = {
-                    snackbarHostState?.let { host ->
-                        scope.launch {
-                            host.showSnackbar(pendingTemplate.format(scene.name))
+        if (scenes.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.home_scenes_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+        } else {
+            items(scenes, key = { it.id }) { scene ->
+                HomeSceneRow(
+                    scene = scene,
+                    onActivate = {
+                        snackbarHostState?.let { host ->
+                            scope.launch {
+                                host.showSnackbar(pendingTemplate.format(scene.name))
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
         }
         item {
             Text(
