@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +67,7 @@ fun CreateHomeScreen(
                 enabled = name.isNotBlank(),
                 onClick = onCreate,
             )
-            TextButton(onClick = onLogout) {
+            ZhijiaTextButton(onClick = onLogout) {
                 Text(stringResource(R.string.create_home_sign_out))
             }
         }

@@ -12,13 +12,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @Composable
 fun WelcomeScreen(
@@ -63,7 +63,7 @@ fun WelcomeScreen(
                     onClick = onStart,
                 )
                 onOpenDebugLab?.let { open ->
-                    TextButton(onClick = open) {
+                    ZhijiaTextButton(onClick = open) {
                         Text(stringResource(R.string.auth_open_debug_lab))
                     }
                 }

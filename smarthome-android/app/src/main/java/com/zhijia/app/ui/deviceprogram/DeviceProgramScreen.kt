@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,6 +35,8 @@ import com.zhijia.app.data.deviceprogram.SimulatedDeviceSlot
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.ui.auth.InlineError
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +117,7 @@ fun DeviceProgramScreen() {
                     )
                 }
             }
-            OutlinedButton(
+            ZhijiaOutlinedButton(
                 onClick = { viewModel.addSimulatedDevice(viewModel.addDeviceType) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -125,11 +125,11 @@ fun DeviceProgramScreen() {
             }
 
             if (viewModel.advertising) {
-                OutlinedButton(onClick = viewModel::stopBroadcast, modifier = Modifier.fillMaxWidth()) {
+                ZhijiaOutlinedButton(onClick = viewModel::stopBroadcast, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.device_program_stop_adv))
                 }
             } else {
-                Button(
+                ZhijiaButton(
                     onClick = { if (permissionsReady) viewModel.startBroadcast(context) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = viewModel.peripheralSupported && viewModel.slots.isNotEmpty(),
@@ -138,7 +138,7 @@ fun DeviceProgramScreen() {
                 }
             }
 
-            OutlinedButton(onClick = viewModel::exitDeviceMode, modifier = Modifier.fillMaxWidth()) {
+            ZhijiaOutlinedButton(onClick = viewModel::exitDeviceMode, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.device_program_exit))
             }
         }
@@ -226,10 +226,10 @@ private fun SimulatedDeviceCard(
             }.joinToString(" · ")
             Text("${slot.type.displayName} · $extra", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onToggleExpand) {
+                ZhijiaOutlinedButton(onClick = onToggleExpand) {
                     Text(if (expanded) "收起操作" else "展开操作")
                 }
-                OutlinedButton(onClick = onRemove, enabled = phase != DeviceSlotPhase.CloudOnline) {
+                ZhijiaOutlinedButton(onClick = onRemove, enabled = phase != DeviceSlotPhase.CloudOnline) {
                     Text("删除")
                 }
             }
@@ -259,7 +259,7 @@ private fun SimulatedDeviceCard(
                     mqttOnline = phase == DeviceSlotPhase.CloudOnline,
                     onCommand = onCommand,
                 )
-                OutlinedButton(
+                ZhijiaOutlinedButton(
                     onClick = onEvent,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = phase == DeviceSlotPhase.CloudOnline,

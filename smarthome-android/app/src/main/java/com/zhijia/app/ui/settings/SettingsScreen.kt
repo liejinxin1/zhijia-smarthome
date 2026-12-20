@@ -26,7 +26,7 @@ import com.zhijia.app.R
 import com.zhijia.app.data.lab.BackendMode
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.ui.theme.ZhijiaTheme
-import androidx.compose.material3.Button
+import com.zhijia.app.ui.theme.ZhijiaButton
 
 @Composable
 fun SettingsScreen(
@@ -102,7 +102,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.device_program_title),
                 body = stringResource(R.string.device_program_settings_body),
             )
-            Button(onClick = { graph.enterDeviceProgramMode() }) {
+            ZhijiaButton(onClick = { graph.enterDeviceProgramMode() }) {
                 Text(stringResource(R.string.device_program_enter))
             }
         }
