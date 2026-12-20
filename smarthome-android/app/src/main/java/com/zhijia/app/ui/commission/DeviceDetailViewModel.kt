@@ -10,7 +10,6 @@ import com.zhijia.app.data.api.CommissioningApi
 import com.zhijia.app.data.commission.DeviceDetailRepository
 import com.zhijia.app.data.api.model.DeviceDetail
 import com.zhijia.app.data.lab.DeviceMqttStateHub
-import com.zhijia.app.data.model.tsl.AccessMode
 import com.zhijia.app.data.model.tsl.DeviceCategory
 import com.zhijia.app.data.model.tsl.StandardDeviceRegistry
 import com.zhijia.app.data.model.tsl.ThingSpec
@@ -190,14 +189,18 @@ class DeviceDetailViewModel(
         if (spec.category == DeviceCategory.Lock || isLockKind()) {
             return DeviceControlLayout.Lock
         }
-        if (spec.category == DeviceCategory.AirConditioner || isAcKind()) {
-            if (hasWritableTargetTemp()) return DeviceControlLayout.AirConditioner
+        if (spec.category == DeviceCategory.FanLight || deviceFieldKeys().contains("fan_on")) {
+            return DeviceControlLayout.Generic
         }
-        if (spec.category == DeviceCategory.Light ||
-            spec.category == DeviceCategory.FanLight ||
-            isLightKind()
-        ) {
-            return if (hasWritableBrightness()) {
+        if (spec.category == DeviceCategory.AirConditioner || isAcKind()) {
+            return if (deviceHasTargetTemperature()) {
+                DeviceControlLayout.AirConditioner
+            } else {
+                DeviceControlLayout.Generic
+            }
+        }
+        if (isLightLayoutEligible()) {
+            return if (deviceHasBrightness()) {
                 DeviceControlLayout.LightWithBrightness
             } else {
                 DeviceControlLayout.LightPowerOnly
@@ -206,14 +209,32 @@ class DeviceDetailViewModel(
         return DeviceControlLayout.Generic
     }
 
-    fun hasWritableBrightness(): Boolean =
-        thingSpec.properties.any { it.id == "brightness" && it.access == AccessMode.ReadWrite }
+    /** 本机实际上报的字段（能力、影子、实时 MQTT），不含标准模板补全项 */
+    private fun deviceFieldKeys(): Set<String> {
+        val keys = mutableSetOf<String>()
+        detail?.capabilities?.keys?.let { keys.addAll(it) }
+        presentation.shadow(deviceId)?.keys?.let { keys.addAll(it) }
+        mqttHub.liveState(deviceId)?.fields?.keys?.let { keys.addAll(it) }
+        return keys
+    }
 
-    fun hasWritableTargetTemp(): Boolean =
-        thingSpec.properties.any {
-            (it.id == "target_temp" || it.id == "target_temperature") &&
-                it.access == AccessMode.ReadWrite
-        }
+    fun deviceHasBrightness(): Boolean {
+        val keys = deviceFieldKeys()
+        return keys.contains("brightness") || keys.contains("light_brightness")
+    }
+
+    fun deviceHasTargetTemperature(): Boolean {
+        val keys = deviceFieldKeys()
+        return keys.contains("target_temp") || keys.contains("target_temperature")
+    }
+
+    private fun isLightLayoutEligible(): Boolean {
+        if (isAcKind()) return false
+        if (deviceFieldKeys().contains("fan_on")) return false
+        val spec = thingSpec
+        if (spec.category == DeviceCategory.Light) return true
+        return isLightKind()
+    }
 
     fun brightnessPercent(): Int {
         val raw = liveValues["brightness"] ?: liveValues["light_brightness"]

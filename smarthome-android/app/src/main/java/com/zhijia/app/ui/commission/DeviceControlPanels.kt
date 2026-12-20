@@ -2,6 +2,7 @@ package com.zhijia.app.ui.commission
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,7 +145,7 @@ fun LightBrightnessPanel(
         )
         CoShellVerticalBrightnessBar(
             percent = if (powerOn) brightness else 0,
-            enabled = powerOn,
+            interactionEnabled = powerOn,
             onPercentChange = { value ->
                 if (!powerOn) onPowerOn()
                 onBrightness(value.coerceIn(1, 100))
@@ -157,22 +158,30 @@ fun LightBrightnessPanel(
 @Composable
 fun CoShellVerticalBrightnessBar(
     percent: Int,
-    enabled: Boolean,
+    interactionEnabled: Boolean,
     onPercentChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val fraction = (percent.coerceIn(0, 100) / 100f)
+    val showLevel = percent > 0
     Box(
         modifier = modifier
             .width(80.dp)
             .height(220.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(CoShellFieldFill)
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
+            .pointerInput(interactionEnabled) {
+                if (!interactionEnabled) return@pointerInput
+                fun yToPercent(y: Float): Int {
+                    val p = (1f - (y / size.height)).coerceIn(0f, 1f)
+                    return (p * 99f + 1f).toInt()
+                }
                 detectTapGestures { offset ->
-                    val p = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
-                    onPercentChange((p * 99f + 1f).toInt())
+                    onPercentChange(yToPercent(offset.y))
+                }
+                detectVerticalDragGestures { change, _ ->
+                    change.consume()
+                    onPercentChange(yToPercent(change.position.y))
                 }
             },
         contentAlignment = Alignment.Center,
@@ -180,14 +189,18 @@ fun CoShellVerticalBrightnessBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(fraction.coerceAtLeast(if (percent > 0) 0.05f else 0f))
+                .fillMaxHeight(fraction.coerceAtLeast(if (showLevel) 0.05f else 0f))
                 .align(Alignment.BottomCenter)
-                .background(if (enabled) CoShellMint else CoShellFieldFill),
+                .background(if (showLevel && interactionEnabled) CoShellMint else CoShellFieldFill.copy(alpha = if (showLevel) 0.35f else 1f)),
         )
         Text(
-            text = if (enabled) "$percent%" else "—",
+            text = when {
+                interactionEnabled -> "$percent%"
+                showLevel -> "$percent%"
+                else -> "—"
+            },
             fontWeight = FontWeight.SemiBold,
-            color = if (fraction > 0.45f && enabled) CoShellInk else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (fraction > 0.45f && showLevel) CoShellInk else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
