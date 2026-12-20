@@ -36,6 +36,9 @@
     <string name="rooms_title">房间</string>
     <string name="rooms_empty">还没有设置房间名的设备</string>
     <string name="rooms_device_count">%1$d 台设备</string>
+    <string name="rooms_power_status">%1$d/%2$d 开启</string>
+    <string name="room_detail_devices">设备</string>
+    <string name="room_not_found">找不到这个房间。</string>
 
     <string name="profile_subtitle">账号、调试与版本信息。</string>
 

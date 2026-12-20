@@ -48,8 +48,13 @@ import com.zhijia.app.ui.commission.DeviceDetailViewModel
 import com.zhijia.app.ui.home.HomeDevicesViewModel
 import com.zhijia.app.ui.home.HomeScreen
 import com.zhijia.app.ui.profile.ProfileScreen
-import com.zhijia.app.ui.rooms.RoomGroup
+import com.zhijia.app.ui.rooms.RoomDetailScreen
+import com.zhijia.app.ui.rooms.RoomPhotoResources
 import com.zhijia.app.ui.rooms.RoomsScreen
+import com.zhijia.app.ui.rooms.buildDeviceTypeSummaries
+import com.zhijia.app.ui.rooms.buildRoomGroups
+import com.zhijia.app.ui.rooms.cloudDeviceTypeIcon
+import com.zhijia.app.ui.rooms.devicesInRoom
 import com.zhijia.app.ui.settings.AccountSecurityScreen
 import com.zhijia.app.ui.settings.AccountViewModel
 import com.zhijia.app.ui.stepup.StepUpScreen
@@ -114,6 +119,7 @@ fun ZhijiaNavHost(
         }
         composable(ZhijiaDestination.Rooms.route) {
             val devicesViewModel: HomeDevicesViewModel = viewModel(
+                key = "home_devices",
                 factory = homeDevicesFactory(graph),
             )
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -123,12 +129,50 @@ fun ZhijiaNavHost(
                     kotlinx.coroutines.awaitCancellation()
                 }
             }
+            val allDevices = devicesViewModel.devices
             RoomsScreen(
                 groups = buildRoomGroups(
-                    devices = devicesViewModel.devices,
-                    title = devicesViewModel::title,
+                    devices = allDevices,
                     room = devicesViewModel::room,
+                    poweredOn = devicesViewModel::powerOn,
+                    deviceIcon = ::cloudDeviceTypeIcon,
                 ),
+                typeSummaries = buildDeviceTypeSummaries(allDevices, ::cloudDeviceTypeIcon),
+                onOpenRoom = { name -> navController.navigate(AppRoutes.roomDetail(name)) },
+            )
+        }
+        composable(
+            route = AppRoutes.ROOM_DETAIL,
+            arguments = listOf(navArgument("roomName") { type = NavType.StringType }),
+        ) { entry ->
+            val roomName = Uri.decode(entry.arguments?.getString("roomName").orEmpty())
+            val devicesViewModel: HomeDevicesViewModel = viewModel(
+                key = "home_devices",
+                factory = homeDevicesFactory(graph),
+            )
+            val lifecycleOwner = LocalLifecycleOwner.current
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    devicesViewModel.refresh()
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            val roomDevices = devicesInRoom(
+                devices = devicesViewModel.devices,
+                roomName = roomName,
+                room = devicesViewModel::room,
+            )
+            RoomDetailScreen(
+                roomName = roomName,
+                photoResId = RoomPhotoResources.photoResId(roomName),
+                devices = roomDevices,
+                title = devicesViewModel::title,
+                deviceOnline = devicesViewModel::deviceOnline,
+                powerOn = devicesViewModel::powerOn,
+                canTogglePower = devicesViewModel::canTogglePower,
+                onPowerChange = devicesViewModel::setPower,
+                onOpenDevice = { id -> navController.navigate("device/$id") },
+                onBack = { navController.popBackStack() },
             )
         }
         composable(ZhijiaDestination.Profile.route) {
@@ -577,20 +621,6 @@ fun ZhijiaNavHost(
             )
         }
     }
-}
-
-private fun buildRoomGroups(
-    devices: List<CloudDevice>,
-    title: (CloudDevice) -> String,
-    room: (CloudDevice) -> String?,
-): List<RoomGroup> {
-    val byRoom = linkedMapOf<String, MutableList<String>>()
-    devices.forEach { device ->
-        val roomName = room(device)?.trim().orEmpty()
-        if (roomName.isEmpty()) return@forEach
-        byRoom.getOrPut(roomName) { mutableListOf() }.add(title(device))
-    }
-    return byRoom.entries.map { (name, names) -> RoomGroup(roomName = name, deviceNames = names) }
 }
 
 private fun homeDevicesFactory(graph: AppGraph) = GraphFactory {
