@@ -1,23 +1,36 @@
 package com.zhijia.app.ui.rooms
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,16 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.storage.AddUserRoomResult
+import com.zhijia.app.ui.theme.CoShellCardIconBadge
+import com.zhijia.app.ui.theme.CoShellInk
+import com.zhijia.app.ui.theme.CoShellMint
 import com.zhijia.app.ui.theme.ZhijiaButton
-import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
-import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 private enum class AddRoomStep {
     Name,
@@ -68,183 +86,321 @@ fun AddRoomBottomSheet(
     val errNameRequired = stringResource(R.string.room_add_name_required)
     val errDuplicate = stringResource(R.string.room_add_duplicate)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+        scrimColor = Color.Black.copy(alpha = 0.45f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(bottom = 24.dp),
         ) {
-            Text(
-                text = when (step) {
-                    AddRoomStep.Name -> stringResource(R.string.room_add_step_name)
-                    AddRoomStep.Photo -> stringResource(R.string.room_add_step_photo)
-                    AddRoomStep.Devices -> stringResource(R.string.room_add_step_devices)
-                    AddRoomStep.Success -> stringResource(R.string.room_add_step_success)
-                },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            when (step) {
-                AddRoomStep.Name -> {
-                    OutlinedTextField(
-                        value = roomName,
-                        onValueChange = {
-                            roomName = it
-                            nameError = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.room_add_name_label)) },
-                        isError = nameError != null,
-                        supportingText = nameError?.let { { Text(it) } },
-                        singleLine = true,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ZhijiaOutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.cancel))
-                        }
-                        ZhijiaButton(
-                            onClick = {
-                                val trimmed = roomName.trim()
-                                when {
-                                    trimmed.isEmpty() -> nameError = errNameRequired
-                                    existingRoomNames.contains(trimmed) -> nameError = errDuplicate
-                                    else -> {
-                                        nameError = null
-                                        step = AddRoomStep.Photo
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.next))
-                        }
-                    }
-                }
-                AddRoomStep.Photo -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        RoomPhotoResources.selectablePhotoAssets.take(3).forEach { asset ->
-                            PhotoChoice(
-                                asset = asset,
-                                selected = selectedPhotoAsset == asset,
-                                onSelect = { selectedPhotoAsset = asset },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        RoomPhotoResources.selectablePhotoAssets.drop(3).forEach { asset ->
-                            PhotoChoice(
-                                asset = asset,
-                                selected = selectedPhotoAsset == asset,
-                                onSelect = { selectedPhotoAsset = asset },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ZhijiaTextButton(onClick = { step = AddRoomStep.Name }) {
-                            Text(stringResource(R.string.back))
-                        }
-                        ZhijiaButton(
-                            onClick = { step = AddRoomStep.Devices },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.next))
-                        }
-                    }
-                }
-                AddRoomStep.Devices -> {
-                    if (devices.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                AddRoomCloseButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+                when (step) {
+                    AddRoomStep.Name -> {
                         Text(
-                            text = stringResource(R.string.room_add_no_devices_hint),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = stringResource(R.string.room_add_title_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(end = 48.dp),
                         )
-                    } else {
-                        devices.forEach { device ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        selectedDeviceIds = if (device.id in selectedDeviceIds) {
-                                            selectedDeviceIds - device.id
-                                        } else {
-                                            selectedDeviceIds + device.id
-                                        }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = device.id in selectedDeviceIds,
-                                    onCheckedChange = { checked ->
-                                        selectedDeviceIds = if (checked) {
-                                            selectedDeviceIds + device.id
-                                        } else {
-                                            selectedDeviceIds - device.id
-                                        }
-                                    },
-                                )
-                                Text(deviceTitle(device), modifier = Modifier.padding(start = 4.dp))
-                            }
+                    }
+                    AddRoomStep.Devices -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, end = 44.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.room_add_devices_to),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = roomName.trim(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ZhijiaTextButton(onClick = { step = AddRoomStep.Photo }) {
-                            Text(stringResource(R.string.back))
-                        }
-                        ZhijiaButton(
-                            onClick = {
-                                when (
-                                    onComplete(
-                                        roomName.trim(),
-                                        selectedPhotoAsset,
-                                        selectedDeviceIds,
-                                    )
-                                ) {
-                                    AddUserRoomResult.Duplicate -> {
-                                        nameError = errDuplicate
-                                        step = AddRoomStep.Name
-                                    }
-                                    AddUserRoomResult.InvalidName -> {
-                                        nameError = errNameRequired
-                                        step = AddRoomStep.Name
-                                    }
-                                    AddUserRoomResult.Ok -> step = AddRoomStep.Success
-                                }
+                    else -> Unit
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                when (step) {
+                    AddRoomStep.Name -> {
+                        Spacer(Modifier.height(40.dp))
+                        RoomNameInput(
+                            value = roomName,
+                            onValueChange = {
+                                roomName = it
+                                nameError = null
                             },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.room_add_confirm))
+                            error = nameError,
+                        )
+                    }
+                    AddRoomStep.Photo -> {
+                        RoomPhotoGrid(
+                            selectedAsset = selectedPhotoAsset,
+                            onSelect = { selectedPhotoAsset = it },
+                        )
+                    }
+                    AddRoomStep.Devices -> {
+                        Spacer(Modifier.height(56.dp))
+                        if (devices.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.room_add_no_devices_hint),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            RoomDevicePickGrid(
+                                devices = devices,
+                                deviceTitle = deviceTitle,
+                                selectedIds = selectedDeviceIds,
+                                onToggle = { id ->
+                                    selectedDeviceIds = if (id in selectedDeviceIds) {
+                                        selectedDeviceIds - id
+                                    } else {
+                                        selectedDeviceIds + id
+                                    }
+                                },
+                            )
                         }
+                    }
+                    AddRoomStep.Success -> {
+                        AddRoomSuccessContent(roomName = roomName.trim())
                     }
                 }
+            }
+            when (step) {
                 AddRoomStep.Success -> {
-                    Text(
-                        text = stringResource(R.string.room_add_success_body, roomName.trim()),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     ZhijiaButton(
                         onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 16.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = CoShellMint,
+                            contentColor = CoShellInk,
+                        ),
                     ) {
                         Text(stringResource(R.string.done))
                     }
+                }
+                else -> {
+                    AddRoomStepFooter(
+                        primaryLabel = stringResource(R.string.room_add_continue),
+                        onPrimary = {
+                            when (step) {
+                                AddRoomStep.Name -> {
+                                    val trimmed = roomName.trim()
+                                    when {
+                                        trimmed.isEmpty() -> nameError = errNameRequired
+                                        existingRoomNames.contains(trimmed) -> nameError = errDuplicate
+                                        else -> {
+                                            nameError = null
+                                            step = AddRoomStep.Photo
+                                        }
+                                    }
+                                }
+                                AddRoomStep.Photo -> step = AddRoomStep.Devices
+                                AddRoomStep.Devices -> {
+                                    when (
+                                        onComplete(
+                                            roomName.trim(),
+                                            selectedPhotoAsset,
+                                            selectedDeviceIds,
+                                        )
+                                    ) {
+                                        AddUserRoomResult.Duplicate -> {
+                                            nameError = errDuplicate
+                                            step = AddRoomStep.Name
+                                        }
+                                        AddUserRoomResult.InvalidName -> {
+                                            nameError = errNameRequired
+                                            step = AddRoomStep.Name
+                                        }
+                                        AddUserRoomResult.Ok -> step = AddRoomStep.Success
+                                    }
+                                }
+                                AddRoomStep.Success -> Unit
+                            }
+                        },
+                        onBack = {
+                            when (step) {
+                                AddRoomStep.Name -> onDismiss()
+                                AddRoomStep.Photo -> step = AddRoomStep.Name
+                                AddRoomStep.Devices -> step = AddRoomStep.Photo
+                                AddRoomStep.Success -> Unit
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddRoomCloseButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(40.dp)
+            .background(CoShellInk, CircleShape),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = stringResource(R.string.cancel),
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun AddRoomStepFooter(
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ZhijiaButton(
+            onClick = onPrimary,
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = CoShellMint,
+                contentColor = CoShellInk,
+            ),
+        ) {
+            Text(primaryLabel)
+        }
+        androidx.compose.material3.TextButton(onClick = onBack) {
+            Text(
+                text = stringResource(R.string.back),
+                color = CoShellMint,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomNameInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    error: String?,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = if (error != null) {
+        MaterialTheme.colorScheme.error
+    } else {
+        CoShellMint
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(width = 1.5.dp, color = borderColor, shape = shape)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            singleLine = true,
+            cursorBrush = SolidColor(CoShellMint),
+            decorationBox = { inner ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.room_add_name_placeholder),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        inner()
+                    }
+                    if (value.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onValueChange("") },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.room_add_clear_name),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun RoomPhotoGrid(
+    selectedAsset: String,
+    onSelect: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RoomPhotoResources.selectablePhotoAssets.chunked(2).forEach { rowAssets ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowAssets.forEach { asset ->
+                    PhotoChoice(
+                        asset = asset,
+                        selected = selectedAsset == asset,
+                        onSelect = { onSelect(asset) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowAssets.size == 1) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -258,22 +414,160 @@ private fun PhotoChoice(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val border = if (selected) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    }
-    Surface(
-        onClick = onSelect,
-        modifier = modifier.aspectRatio(171f / 120f),
-        shape = RoundedCornerShape(12.dp),
-        border = border,
+    Box(
+        modifier = modifier
+            .aspectRatio(171f / 120f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSelect,
+            ),
     ) {
         Image(
             painter = painterResource(RoomPhotoResources.resIdForAsset(asset)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.matchParentSize(),
+        )
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .size(28.dp)
+                    .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = CoShellMint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomDevicePickGrid(
+    devices: List<CloudDevice>,
+    deviceTitle: (CloudDevice) -> String,
+    selectedIds: Set<String>,
+    onToggle: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        devices.chunked(2).forEach { rowDevices ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                rowDevices.forEach { device ->
+                    DevicePickCard(
+                        title = deviceTitle(device),
+                        icon = cloudDeviceTypeIcon(device),
+                        selected = device.id in selectedIds,
+                        onClick = { onToggle(device.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowDevices.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicePickCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CoShellCardIconBadge(
+                    icon = icon,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    iconTint = CoShellInk,
+                )
+                RoomPickCheckIndicator(selected = selected)
+            }
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun RoomPickCheckIndicator(selected: Boolean) {
+    if (selected) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .background(CoShellMint, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .border(1.5.dp, CoShellInk.copy(alpha = 0.35f), CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun AddRoomSuccessContent(roomName: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .background(CoShellMint, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.room_add_success_added, roomName),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
         )
     }
 }

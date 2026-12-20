@@ -41,11 +41,12 @@
     <string name="room_not_found">找不到这个房间。</string>
     <string name="room_devices_empty">这个房间还没有设备</string>
     <string name="room_add_button">添加房间</string>
-    <string name="room_add_step_name">输入房间名</string>
-    <string name="room_add_step_photo">选择房间图片</string>
-    <string name="room_add_step_devices">选择设备</string>
-    <string name="room_add_step_success">添加成功</string>
-    <string name="room_add_name_label">房间名</string>
+    <string name="room_add_title_name">房间名</string>
+    <string name="room_add_name_placeholder">输入房间名</string>
+    <string name="room_add_clear_name">清除</string>
+    <string name="room_add_continue">继续</string>
+    <string name="room_add_devices_to">添加设备到</string>
+    <string name="room_add_success_added">%1$s 已添加</string>
     <string name="room_add_name_required">请输入房间名</string>
     <string name="room_add_duplicate">该房间名已存在</string>
     <string name="room_add_no_devices_hint">当前家庭还没有已添加的设备，可直接完成创建空房间。</string>
