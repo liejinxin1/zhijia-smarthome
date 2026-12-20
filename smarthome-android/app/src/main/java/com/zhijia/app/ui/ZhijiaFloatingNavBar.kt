@@ -1,12 +1,9 @@
 package com.zhijia.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,14 +38,14 @@ fun ZhijiaFloatingNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(CoShellWelcomeHero)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -58,6 +55,7 @@ fun ZhijiaFloatingNavBar(
                     destination = destination,
                     selected = selected,
                     onClick = { onNavigate(destination) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -69,38 +67,43 @@ private fun FloatingNavItem(
     destination: ZhijiaDestination,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val label = stringResource(destination.labelRes)
     val contentColor = if (selected) Color.White else Color(0xFF8E8E8E)
     val chipColor = if (selected) Color(0xFF2E2E2E) else Color.Transparent
-    Row(
-        modifier = Modifier
-            .animateContentSize(animationSpec = tween(durationMillis = 180))
+    // 固定等分宽度：选中底铺满本格，内容格内居中；不做整条宽度动画
+    Box(
+        modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(chipColor)
             .clickable(onClick = onClick)
             .semantics { role = Role.Tab }
-            .padding(horizontal = if (selected) 14.dp else 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = destination.icon,
-            contentDescription = if (selected) null else label,
-            modifier = Modifier.size(22.dp),
-            tint = contentColor,
-        )
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(tween(150)) + expandHorizontally(tween(180)),
-            exit = fadeOut(tween(100)) + shrinkHorizontally(tween(180)),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-                modifier = Modifier.padding(end = 2.dp),
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = if (selected) null else label,
+                modifier = Modifier.size(22.dp),
+                tint = contentColor,
             )
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(100)),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
         }
     }
 }
