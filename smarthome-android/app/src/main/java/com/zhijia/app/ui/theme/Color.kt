@@ -33,6 +33,9 @@ val CoShellInkMuted = Color(0xFF8E8E8E)
 /** 分割线、描边 */
 val CoShellOutline = Color(0xFFD9D9D9)
 
+/** 欢迎页顶部深色装饰区（登录流程截图取样近似，无照片时用纯色块代替） */
+val CoShellWelcomeHero = Color(0xFF1C1C1C)
+
 // 深色模式：保留可读对比，主色仍偏薄荷绿
 val CoShellMintDark = Color(0xFF5AE8B5)
 val CoShellOnMintDark = Color(0xFF101010)
