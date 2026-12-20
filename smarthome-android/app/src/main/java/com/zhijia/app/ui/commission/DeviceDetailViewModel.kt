@@ -192,12 +192,8 @@ class DeviceDetailViewModel(
         if (spec.category == DeviceCategory.FanLight || deviceFieldKeys().contains("fan_on")) {
             return DeviceControlLayout.Generic
         }
-        if (spec.category == DeviceCategory.AirConditioner || isAcKind()) {
-            return if (deviceHasTargetTemperature()) {
-                DeviceControlLayout.AirConditioner
-            } else {
-                DeviceControlLayout.Generic
-            }
+        if (usesAirConditionerLayout()) {
+            return DeviceControlLayout.AirConditioner
         }
         if (isLightLayoutEligible()) {
             return if (deviceHasBrightness()) {
@@ -228,8 +224,21 @@ class DeviceDetailViewModel(
         return keys.contains("target_temp") || keys.contains("target_temperature")
     }
 
+    /** 空调页：本机是空调，或实际上报含目标温度（二者任一） */
+    private fun usesAirConditionerLayout(): Boolean = isAcDevice() || deviceHasTargetTemperature()
+
+    private fun isAcDevice(): Boolean {
+        if (thingSpec.category == DeviceCategory.AirConditioner) return true
+        val id = deviceId.lowercase()
+        if (id.startsWith("ac-") || id.startsWith("air")) return true
+        val model = detail?.model.orEmpty()
+        if (id.startsWith("dp-") && model.contains("AC", ignoreCase = true)) return true
+        val m = model.lowercase()
+        return m.contains("zh-ac") || m.contains("aircon")
+    }
+
     private fun isLightLayoutEligible(): Boolean {
-        if (isAcKind()) return false
+        if (usesAirConditionerLayout()) return false
         if (deviceFieldKeys().contains("fan_on")) return false
         val spec = thingSpec
         if (spec.category == DeviceCategory.Light) return true
@@ -330,16 +339,6 @@ class DeviceDetailViewModel(
             mqttHub.liveState(deviceId)?.fields?.containsKey("lock_state") == true ||
             mqttHub.liveState(deviceId)?.fields?.containsKey("locked") == true ||
             detail?.capabilities?.containsKey("locked") == true
-    }
-
-    fun isAcKind(): Boolean {
-        val id = deviceId.lowercase()
-        if (id.startsWith("ac-") || id.startsWith("air")) return true
-        if (id.startsWith("dp-") && detail?.model?.contains("AC", ignoreCase = true) == true) return true
-        val caps = detail?.capabilities.orEmpty()
-        val live = mqttHub.liveState(deviceId)?.fields.orEmpty()
-        return caps.containsKey("target_temp") || caps.containsKey("target_temperature") ||
-            live.containsKey("target_temp") || live.containsKey("target_temperature")
     }
 
     private fun isLightKind(): Boolean {

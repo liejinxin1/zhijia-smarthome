@@ -1,8 +1,9 @@
 package com.zhijia.app.ui.commission
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,12 +177,18 @@ fun CoShellVerticalBrightnessBar(
                     val p = (1f - (y / size.height)).coerceIn(0f, 1f)
                     return (p * 99f + 1f).toInt()
                 }
-                detectTapGestures { offset ->
-                    onPercentChange(yToPercent(offset.y))
-                }
-                detectVerticalDragGestures { change, _ ->
-                    change.consume()
-                    onPercentChange(yToPercent(change.position.y))
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    onPercentChange(yToPercent(down.position.y))
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { change ->
+                            if (change.pressed && change.positionChanged()) {
+                                onPercentChange(yToPercent(change.position.y))
+                                change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             },
         contentAlignment = Alignment.Center,
