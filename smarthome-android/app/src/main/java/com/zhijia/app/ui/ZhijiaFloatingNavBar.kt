@@ -79,16 +79,14 @@ private fun FloatingNavItem(
     ) {
         Icon(
             imageVector = destination.icon,
-            contentDescription = label,
-            modifier = Modifier.size(22.dp),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
             tint = contentColor,
         )
-        if (selected) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+        )
     }
 }

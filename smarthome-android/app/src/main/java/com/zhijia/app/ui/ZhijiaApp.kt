@@ -33,6 +33,7 @@ import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.navigation.ZhijiaDestination
 import com.zhijia.app.navigation.ZhijiaNavHost
+import com.zhijia.app.ui.settings.rememberDebugBackendUiState
 import com.zhijia.app.ui.auth.AuthFlow
 import com.zhijia.app.ui.auth.CreateHomeScreen
 import com.zhijia.app.ui.auth.CreateHomeViewModel
@@ -136,6 +137,8 @@ private fun MainShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val snackbarHostState = remember { SnackbarHostState() }
+    val graph = LocalAppGraph.current
+    val debugBackendUi = rememberDebugBackendUiState(graph, snackbarHostState)
     val showBar = currentRoute in ZhijiaDestination.entries.map { it.route }
 
     Scaffold(
@@ -162,6 +165,7 @@ private fun MainShell(
             snackbarHostState = snackbarHostState,
             homeName = homeName,
             accountLabel = accountLabel,
+            debugBackendUi = debugBackendUi,
             modifier = Modifier.padding(innerPadding),
         )
     }

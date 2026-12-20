@@ -17,6 +17,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.zhijia.app.ui.settings.DebugBackendUiState
 import androidx.navigation.navArgument
 import android.net.Uri
 import com.zhijia.app.R
@@ -61,6 +62,7 @@ fun ZhijiaNavHost(
     snackbarHostState: SnackbarHostState,
     homeName: String,
     accountLabel: String,
+    debugBackendUi: DebugBackendUiState,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -68,6 +70,10 @@ fun ZhijiaNavHost(
         navController = navController,
         startDestination = ZhijiaDestination.Home.route,
         modifier = modifier,
+        enterTransition = { bottomTabEnterTransition(initialState, targetState) },
+        exitTransition = { bottomTabExitTransition(initialState, targetState) },
+        popEnterTransition = { bottomTabEnterTransition(initialState, targetState) },
+        popExitTransition = { bottomTabExitTransition(initialState, targetState) },
     ) {
         composable(ZhijiaDestination.Home.route) {
             val devicesViewModel: HomeDevicesViewModel = viewModel(
@@ -129,7 +135,7 @@ fun ZhijiaNavHost(
             ProfileScreen(
                 homeName = homeName,
                 accountLabel = accountLabel,
-                snackbarHostState = snackbarHostState,
+                debugBackend = debugBackendUi,
                 onOpenAccount = { navController.navigate(AppRoutes.ACCOUNT) },
             )
         }

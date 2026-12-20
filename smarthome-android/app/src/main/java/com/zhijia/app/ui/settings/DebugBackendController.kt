@@ -43,14 +43,21 @@ fun rememberDebugBackendUiState(
     var labHost by remember { mutableStateOf(graph.debugBackend.getLabHost()) }
     var mqttPort by remember { mutableStateOf(graph.debugBackend.getMqttPort().toString()) }
     var backendApplied by remember { mutableStateOf(false) }
+    /** 用户改过实验室字段后才做防抖应用，避免仅切换到「我的」就重建后端 */
+    var pendingLabFieldApply by remember { mutableStateOf(false) }
     val mqttStatus by graph.mqttHub.connectionStatus.collectAsState(initial = MqttConnectionStatus.Idle)
     val backendAppliedMsg = stringResource(R.string.settings_backend_applied)
     val mqttBannerText = stringResource(R.string.mqtt_disconnected_banner)
 
-    LaunchedEffect(httpPort, labHost, mqttPort) {
+    LaunchedEffect(httpPort, labHost, mqttPort, pendingLabFieldApply) {
+        if (!pendingLabFieldApply) return@LaunchedEffect
         delay(700)
         graph.applyDebugBackendChange()
         backendApplied = true
+        pendingLabFieldApply = false
+        snackbarHostState?.let { host ->
+            scope.launch { host.showSnackbar(backendAppliedMsg) }
+        }
     }
 
     val mqttBanner = if (
@@ -78,16 +85,19 @@ fun rememberDebugBackendUiState(
         onHttpPort = { text ->
             httpPort = text
             text.toIntOrNull()?.let { graph.debugBackend.setHttpPort(it) }
+            pendingLabFieldApply = true
         },
         labHost = labHost,
         onLabHost = { text ->
             labHost = text
             graph.debugBackend.setLabHost(text)
+            pendingLabFieldApply = true
         },
         mqttPort = mqttPort,
         onMqttPort = { text ->
             mqttPort = text
             text.toIntOrNull()?.let { graph.debugBackend.setMqttPort(it) }
+            pendingLabFieldApply = true
         },
         apiBasePreview = graph.currentApiBaseUrl(),
         backendApplied = backendApplied,
