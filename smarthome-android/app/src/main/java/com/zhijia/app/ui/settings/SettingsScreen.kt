@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,8 @@ fun SettingsScreen(
     apiBasePreview: String? = null,
     backendApplied: Boolean = false,
     mqttStatusBanner: String? = null,
+    @StringRes screenTitleRes: Int = R.string.settings_title,
+    @StringRes screenSubtitleRes: Int = R.string.settings_subtitle,
     modifier: Modifier = Modifier,
 ) {
     val graph = if (BuildConfig.DEBUG) LocalAppGraph.current else null
@@ -61,11 +64,11 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = stringResource(R.string.settings_title),
+                text = stringResource(screenTitleRes),
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(
-                text = stringResource(R.string.settings_subtitle),
+                text = stringResource(screenSubtitleRes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

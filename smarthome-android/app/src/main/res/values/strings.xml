@@ -3,6 +3,8 @@
     <string name="app_name">智家</string>
 
     <string name="tab_home">首页</string>
+    <string name="tab_rooms">房间</string>
+    <string name="tab_profile">我的</string>
     <string name="tab_scenes">场景</string>
     <string name="tab_settings">设置</string>
 
@@ -11,6 +13,11 @@
     <string name="home_title">设备</string>
     <string name="home_subtitle">设备列表示例数据。登录和家庭已经走账号接口。</string>
     <string name="home_subtitle_lab">设备来自本机实验室假云；MQTT 会刷新 lock / light 等设备状态行。</string>
+    <string name="home_default_name">我的家庭</string>
+    <string name="home_status_devices">%1$d 台设备</string>
+    <string name="home_status_online">%1$d 台在线</string>
+    <string name="home_section_scenes">场景</string>
+    <string name="home_section_frequent">常用设备</string>
     <string name="home_summary">%1$d 台设备 · %2$d 台在线</string>
     <string name="home_empty">还没有设备</string>
     <string name="status_online">在线</string>
@@ -21,6 +28,12 @@
     <string name="scenes_title">场景</string>
     <string name="scenes_subtitle">常用场景占位。点卡片只会提示，不会控制真实设备。</string>
     <string name="scene_pending">「%1$s」还不能执行，接入智家架构后再接上。</string>
+
+    <string name="rooms_title">房间</string>
+    <string name="rooms_empty">还没有设置房间名的设备</string>
+    <string name="rooms_device_count">%1$d 台设备</string>
+
+    <string name="profile_subtitle">账号、调试与版本信息。</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_subtitle">账号、示例数据和版本。</string>
