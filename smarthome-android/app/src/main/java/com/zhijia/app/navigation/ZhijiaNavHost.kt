@@ -48,13 +48,16 @@ import com.zhijia.app.ui.commission.DeviceDetailViewModel
 import com.zhijia.app.ui.home.HomeDevicesViewModel
 import com.zhijia.app.ui.home.HomeScreen
 import com.zhijia.app.ui.profile.ProfileScreen
+import com.zhijia.app.ui.rooms.AddRoomBottomSheet
 import com.zhijia.app.ui.rooms.RoomDetailScreen
 import com.zhijia.app.ui.rooms.RoomPhotoResources
 import com.zhijia.app.ui.rooms.RoomsScreen
+import com.zhijia.app.ui.rooms.RoomsViewModel
 import com.zhijia.app.ui.rooms.buildDeviceTypeSummaries
 import com.zhijia.app.ui.rooms.buildRoomGroups
 import com.zhijia.app.ui.rooms.cloudDeviceTypeIcon
 import com.zhijia.app.ui.rooms.devicesInRoom
+import com.zhijia.app.ui.rooms.isRoomListed
 import com.zhijia.app.ui.settings.AccountSecurityScreen
 import com.zhijia.app.ui.settings.AccountViewModel
 import com.zhijia.app.ui.stepup.StepUpScreen
@@ -122,24 +125,52 @@ fun ZhijiaNavHost(
                 key = "home_devices",
                 factory = homeDevicesFactory(graph),
             )
+            val roomsViewModel: RoomsViewModel = viewModel(
+                key = "rooms_vm",
+                factory = roomsViewModelFactory(graph),
+            )
             val lifecycleOwner = LocalLifecycleOwner.current
             LaunchedEffect(lifecycleOwner) {
                 lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     devicesViewModel.refresh()
+                    roomsViewModel.reload()
                     kotlinx.coroutines.awaitCancellation()
                 }
             }
             val allDevices = devicesViewModel.devices
+            val roomGroups = buildRoomGroups(
+                devices = allDevices,
+                room = devicesViewModel::room,
+                poweredOn = devicesViewModel::powerOn,
+                deviceIcon = ::cloudDeviceTypeIcon,
+                userCreatedRooms = roomsViewModel.userCreatedRooms,
+            )
+            var showAddRoomSheet by remember { mutableStateOf(false) }
             RoomsScreen(
-                groups = buildRoomGroups(
-                    devices = allDevices,
-                    room = devicesViewModel::room,
-                    poweredOn = devicesViewModel::powerOn,
-                    deviceIcon = ::cloudDeviceTypeIcon,
-                ),
+                groups = roomGroups,
                 typeSummaries = buildDeviceTypeSummaries(allDevices, ::cloudDeviceTypeIcon),
                 onOpenRoom = { name -> navController.navigate(AppRoutes.roomDetail(name)) },
+                onAddRoom = { showAddRoomSheet = true },
             )
+            if (showAddRoomSheet) {
+                val existingNames = roomsViewModel.visibleRoomNames(allDevices, devicesViewModel::room)
+                AddRoomBottomSheet(
+                    devices = allDevices,
+                    deviceTitle = devicesViewModel::title,
+                    existingRoomNames = existingNames,
+                    onComplete = { name, photoAsset, deviceIds ->
+                        roomsViewModel.addUserRoom(
+                            roomName = name,
+                            photoAsset = photoAsset,
+                            selectedDeviceIds = deviceIds,
+                            devices = allDevices,
+                            displayExistingNames = existingNames,
+                            deviceTitle = devicesViewModel::title,
+                        )
+                    },
+                    onDismiss = { showAddRoomSheet = false },
+                )
+            }
         }
         composable(
             route = AppRoutes.ROOM_DETAIL,
@@ -157,15 +188,30 @@ fun ZhijiaNavHost(
                     kotlinx.coroutines.awaitCancellation()
                 }
             }
+            val roomsViewModel: RoomsViewModel = viewModel(
+                key = "rooms_vm",
+                factory = roomsViewModelFactory(graph),
+            )
+            LaunchedEffect(Unit) { roomsViewModel.reload() }
+            val roomGroups = buildRoomGroups(
+                devices = devicesViewModel.devices,
+                room = devicesViewModel::room,
+                poweredOn = devicesViewModel::powerOn,
+                deviceIcon = ::cloudDeviceTypeIcon,
+                userCreatedRooms = roomsViewModel.userCreatedRooms,
+            )
             val roomDevices = devicesInRoom(
                 devices = devicesViewModel.devices,
                 roomName = roomName,
                 room = devicesViewModel::room,
             )
+            val photoResId = roomGroups.firstOrNull { it.roomName == roomName }?.photoResId
+                ?: RoomPhotoResources.photoResId(roomName)
             RoomDetailScreen(
                 roomName = roomName,
-                photoResId = RoomPhotoResources.photoResId(roomName),
+                photoResId = photoResId,
                 devices = roomDevices,
+                roomListed = isRoomListed(roomName, roomGroups),
                 title = devicesViewModel::title,
                 deviceOnline = devicesViewModel::deviceOnline,
                 powerOn = devicesViewModel::powerOn,
@@ -621,6 +667,14 @@ fun ZhijiaNavHost(
             )
         }
     }
+}
+
+private fun roomsViewModelFactory(graph: AppGraph) = GraphFactory {
+    RoomsViewModel(
+        session = graph.session,
+        userCreatedRoomsStore = graph.userCreatedRoomsStore,
+        presentation = graph.presentation,
+    )
 }
 
 private fun homeDevicesFactory(graph: AppGraph) = GraphFactory {

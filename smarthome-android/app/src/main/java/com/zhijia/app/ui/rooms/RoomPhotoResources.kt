@@ -24,7 +24,30 @@ object RoomPhotoResources {
         R.drawable.img_room_study,
     )
 
-    fun photoResId(roomName: String): Int {
+    /** 添加房间时供用户选择的六张图（资源 entry 名 → id） */
+    val selectablePhotoAssets: List<String> = listOf(
+        "img_room_living_fireplace",
+        "img_room_lounge_yellow_chair",
+        "img_room_living_dark_sofa",
+        "img_room_bedroom",
+        "img_room_living_evening",
+        "img_room_study",
+    )
+
+    fun resIdForAsset(photoAsset: String): Int = when (photoAsset) {
+        "img_room_living_fireplace" -> R.drawable.img_room_living_fireplace
+        "img_room_lounge_yellow_chair" -> R.drawable.img_room_lounge_yellow_chair
+        "img_room_living_dark_sofa" -> R.drawable.img_room_living_dark_sofa
+        "img_room_bedroom" -> R.drawable.img_room_bedroom
+        "img_room_living_evening" -> R.drawable.img_room_living_evening
+        "img_room_study" -> R.drawable.img_room_study
+        else -> allPhotos[0]
+    }
+
+    fun photoResId(roomName: String, userPhotoAsset: String? = null): Int {
+        if (!userPhotoAsset.isNullOrBlank()) {
+            return resIdForAsset(userPhotoAsset)
+        }
         val normalized = roomName.trim().lowercase()
         if (normalized.isEmpty()) {
             return allPhotos[0]

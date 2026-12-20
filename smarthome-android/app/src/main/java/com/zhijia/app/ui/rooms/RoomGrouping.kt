@@ -2,6 +2,7 @@ package com.zhijia.app.ui.rooms
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.zhijia.app.data.api.model.CloudDevice
+import com.zhijia.app.data.storage.UserCreatedRoomRecord
 
 data class RoomGroup(
     val roomName: String,
@@ -10,6 +11,7 @@ data class RoomGroup(
     /** 该房间内出现过的设备类型图标（去重、稳定顺序） */
     val typeIcons: List<ImageVector>,
     val poweredOnCount: Int,
+    val userCreated: Boolean = false,
 )
 
 data class DeviceTypeSummary(
@@ -22,6 +24,7 @@ fun buildRoomGroups(
     room: (CloudDevice) -> String?,
     poweredOn: (CloudDevice) -> Boolean,
     deviceIcon: (CloudDevice) -> ImageVector,
+    userCreatedRooms: List<UserCreatedRoomRecord> = emptyList(),
 ): List<RoomGroup> {
     val byRoom = linkedMapOf<String, MutableList<CloudDevice>>()
     devices.forEach { device ->
@@ -29,18 +32,30 @@ fun buildRoomGroups(
         if (roomName.isEmpty()) return@forEach
         byRoom.getOrPut(roomName) { mutableListOf() }.add(device)
     }
-    return byRoom.entries.map { (name, list) ->
+    val orderedNames = linkedSetOf<String>()
+    byRoom.keys.forEach { orderedNames.add(it) }
+    userCreatedRooms.forEach { orderedNames.add(it.name) }
+    val userPhotoByName = userCreatedRooms.associate { it.name to it.photoAsset }
+    return orderedNames.map { name ->
+        val list = byRoom[name].orEmpty()
         val icons = linkedSetOf<ImageVector>()
         list.forEach { icons.add(deviceIcon(it)) }
+        val userAsset = userPhotoByName[name]
         RoomGroup(
             roomName = name,
             devices = list,
-            photoResId = RoomPhotoResources.photoResId(name),
+            photoResId = RoomPhotoResources.photoResId(name, userAsset),
             typeIcons = icons.toList(),
             poweredOnCount = list.count(poweredOn),
+            userCreated = userAsset != null,
         )
     }
 }
+
+fun isRoomListed(
+    roomName: String,
+    groups: List<RoomGroup>,
+): Boolean = groups.any { it.roomName == roomName.trim() }
 
 /** 汇总当前家庭已添加设备的类型数量，用于房间列表底部统计行。 */
 fun buildDeviceTypeSummaries(

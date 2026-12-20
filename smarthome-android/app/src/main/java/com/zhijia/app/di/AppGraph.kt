@@ -22,6 +22,8 @@ import com.zhijia.app.data.provision.SimulatorPreferences
 import com.zhijia.app.data.storage.PreferencesDeviceCacheStore
 import com.zhijia.app.data.storage.PreferencesDevicePresentationStore
 import com.zhijia.app.data.storage.PreferencesRoomStore
+import com.zhijia.app.data.storage.PreferencesUserCreatedRoomsStore
+import com.zhijia.app.data.storage.UserCreatedRoomsStore
 import com.zhijia.app.data.session.AndroidDeviceIdentity
 import com.zhijia.app.data.session.AppPhase
 import com.zhijia.app.data.session.AuthSession
@@ -55,6 +57,7 @@ class AppGraph(context: Context) {
     val presentationStore = PreferencesDevicePresentationStore(appContext)
     val deviceCacheStore = PreferencesDeviceCacheStore(appContext)
     val roomStore = PreferencesRoomStore(appContext)
+    val userCreatedRoomsStore: UserCreatedRoomsStore = PreferencesUserCreatedRoomsStore(appContext)
     val presentation = LocalPresentation(presentationStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope)

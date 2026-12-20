@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,14 +36,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.CoShellCardIconGraphicSize
+import com.zhijia.app.ui.theme.CoShellHomeAddButtonVisualSize
 import com.zhijia.app.ui.theme.CoShellInk
+import com.zhijia.app.ui.theme.ZhijiaButton
 import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
+import androidx.compose.foundation.background
 
 @Composable
 fun RoomsScreen(
     groups: List<RoomGroup>,
     typeSummaries: List<DeviceTypeSummary>,
     onOpenRoom: (String) -> Unit,
+    onAddRoom: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -46,11 +56,36 @@ fun RoomsScreen(
             .fillMaxSize()
             .padding(horizontal = 20.dp),
     ) {
-        Text(
-            text = stringResource(R.string.rooms_title),
-            style = ZhijiaMainTabPageTitle,
-            modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 20.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.rooms_title),
+                style = ZhijiaMainTabPageTitle,
+            )
+            IconButton(
+                onClick = onAddRoom,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(CoShellHomeAddButtonVisualSize)
+                        .background(CoShellInk, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.room_add_button),
+                        modifier = Modifier.size(CoShellCardIconGraphicSize),
+                        tint = MaterialTheme.colorScheme.surface,
+                    )
+                }
+            }
+        }
         if (groups.isEmpty()) {
             Column(
                 modifier = Modifier
@@ -64,6 +99,12 @@ fun RoomsScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                ZhijiaButton(
+                    onClick = onAddRoom,
+                    modifier = Modifier.padding(top = 20.dp),
+                ) {
+                    Text(stringResource(R.string.room_add_button))
+                }
             }
         } else {
             LazyColumn(

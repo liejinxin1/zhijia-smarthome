@@ -39,6 +39,20 @@
     <string name="rooms_power_status">%1$d/%2$d 开启</string>
     <string name="room_detail_devices">设备</string>
     <string name="room_not_found">找不到这个房间。</string>
+    <string name="room_devices_empty">这个房间还没有设备</string>
+    <string name="room_add_button">添加房间</string>
+    <string name="room_add_step_name">输入房间名</string>
+    <string name="room_add_step_photo">选择房间图片</string>
+    <string name="room_add_step_devices">选择设备</string>
+    <string name="room_add_step_success">添加成功</string>
+    <string name="room_add_name_label">房间名</string>
+    <string name="room_add_name_required">请输入房间名</string>
+    <string name="room_add_duplicate">该房间名已存在</string>
+    <string name="room_add_no_devices_hint">当前家庭还没有已添加的设备，可直接完成创建空房间。</string>
+    <string name="room_add_confirm">完成</string>
+    <string name="room_add_success_body">房间「%1$s」已添加。</string>
+    <string name="next">下一步</string>
+    <string name="done">完成</string>
 
     <string name="profile_subtitle">账号、调试与版本信息。</string>
 
