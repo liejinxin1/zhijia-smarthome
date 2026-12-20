@@ -1,5 +1,6 @@
 package com.zhijia.app.ui.rooms
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -488,11 +489,13 @@ private fun DevicePickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 白底卡片 + 浅描边，避免与白色弹层融在一起
     Card(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, CoShellInk.copy(alpha = 0.1f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
@@ -522,14 +525,14 @@ private fun RoomPickCheckIndicator(selected: Boolean) {
         Box(
             modifier = Modifier
                 .size(26.dp)
-                .background(CoShellMint, CircleShape),
+                .border(2.dp, CoShellMint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp),
+                tint = CoShellMint,
+                modifier = Modifier.size(15.dp),
             )
         }
     } else {
@@ -553,14 +556,14 @@ private fun AddRoomSuccessContent(roomName: String) {
         Box(
             modifier = Modifier
                 .size(80.dp)
-                .background(CoShellMint, CircleShape),
+                .border(3.dp, CoShellMint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(40.dp),
+                tint = CoShellMint,
+                modifier = Modifier.size(36.dp),
             )
         }
         Text(
