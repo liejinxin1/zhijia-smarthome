@@ -35,6 +35,8 @@ import com.zhijia.app.ui.theme.CoShellWelcomeHero
 private val NavBarOuterCorner = 12.dp
 private val NavBarChipCorner = 8.dp
 private val NavBarBarHeight = 56.dp
+/** 条内留白：选中底嵌在深色条里，空隙计入 56dp 高度内 */
+private val NavBarInset = 6.dp
 
 @Composable
 fun ZhijiaFloatingNavBar(
@@ -53,7 +55,10 @@ fun ZhijiaFloatingNavBar(
                 .height(NavBarBarHeight)
                 .clip(RoundedCornerShape(NavBarOuterCorner))
                 .background(CoShellWelcomeHero)
-                .padding(horizontal = 6.dp),
+                .padding(
+                    horizontal = NavBarInset,
+                    vertical = NavBarInset,
+                ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -80,9 +85,10 @@ private fun FloatingNavItem(
     val label = stringResource(destination.labelRes)
     val contentColor = if (selected) Color.White else Color(0xFF8E8E8E)
     val chipColor = if (selected) Color(0xFF2E2E2E) else Color.Transparent
-    // 固定等分宽度：选中底铺满本格，内容格内居中；不做整条宽度动画
+    // 固定等分宽度：选中底铺满条内格子（已留 NavBarInset），内容格内居中
     Box(
         modifier = modifier
+            .fillMaxWidth()
             .fillMaxHeight()
             .clip(RoundedCornerShape(NavBarChipCorner))
             .background(chipColor)
