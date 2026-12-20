@@ -121,7 +121,8 @@ fun AddRoomBottomSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 18.dp, end = 20.dp),
+                        // 40dp 热区套 20dp 圆底：top/end 各少 10dp，可见圆仍距弹层顶 18dp、右 20dp
+                        .padding(top = 8.dp, end = 10.dp),
                 )
                 when (step) {
                     AddRoomStep.Name -> {
@@ -191,7 +192,7 @@ fun AddRoomBottomSheet(
                             selectedAsset = selectedPhotoAsset,
                             onSelect = { selectedPhotoAsset = it },
                         )
-                        Spacer(Modifier.height(56.dp))
+                        Spacer(Modifier.height(15.dp))
                     }
                     AddRoomStep.Devices -> {
                         Spacer(Modifier.height(28.dp))
