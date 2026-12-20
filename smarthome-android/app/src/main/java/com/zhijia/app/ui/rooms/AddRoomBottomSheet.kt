@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.storage.AddUserRoomResult
@@ -64,6 +66,20 @@ private enum class AddRoomStep {
     Devices,
     Success,
 }
+
+/** 添加房间弹层专用主按钮圆角与高度，不改动全局 [com.zhijia.app.ui.theme.ZhijiaButtonShape]。 */
+private val AddRoomSheetButtonShape = RoundedCornerShape(8.dp)
+private val AddRoomSheetButtonHeight = 44.dp
+private val AddRoomSheetHorizontalPadding = 18.dp
+
+/** 步骤标题（房间名等）字号，对齐 390 宽设计稿约 16–17sp。 */
+private val AddRoomStepTitleStyle
+    @Composable get() = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Bold,
+        color = CoShellInk,
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,42 +116,48 @@ fun AddRoomBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 AddRoomCloseButton(
                     onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.TopEnd),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 18.dp, end = 20.dp),
                 )
                 when (step) {
                     AddRoomStep.Name -> {
                         Text(
                             text = stringResource(R.string.room_add_title_name),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = AddRoomStepTitleStyle,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(end = 48.dp),
+                                .padding(
+                                    start = AddRoomSheetHorizontalPadding,
+                                    top = 18.dp,
+                                    end = 56.dp,
+                                ),
                         )
                     }
+                    AddRoomStep.Photo -> Unit
                     AddRoomStep.Devices -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 4.dp, end = 44.dp),
+                                .padding(
+                                    top = 52.dp,
+                                    start = AddRoomSheetHorizontalPadding,
+                                    end = AddRoomSheetHorizontalPadding + 36.dp,
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = stringResource(R.string.room_add_devices_to),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
                             Text(
                                 text = roomName.trim(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = AddRoomStepTitleStyle.copy(fontWeight = FontWeight.SemiBold),
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -147,12 +169,12 @@ fun AddRoomBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = AddRoomSheetHorizontalPadding),
             ) {
                 when (step) {
                     AddRoomStep.Name -> {
-                        Spacer(Modifier.height(40.dp))
+                        // 标题底到输入框：标题约在 18+22dp，关闭行占位至 18+40dp，再补约 20dp ≈ 38dp 总间距
+                        Spacer(Modifier.height(20.dp))
                         RoomNameInput(
                             value = roomName,
                             onValueChange = {
@@ -161,15 +183,18 @@ fun AddRoomBottomSheet(
                             },
                             error = nameError,
                         )
+                        Spacer(Modifier.height(100.dp))
                     }
                     AddRoomStep.Photo -> {
+                        Spacer(Modifier.height(12.dp))
                         RoomPhotoGrid(
                             selectedAsset = selectedPhotoAsset,
                             onSelect = { selectedPhotoAsset = it },
                         )
+                        Spacer(Modifier.height(56.dp))
                     }
                     AddRoomStep.Devices -> {
-                        Spacer(Modifier.height(56.dp))
+                        Spacer(Modifier.height(28.dp))
                         if (devices.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.room_add_no_devices_hint),
@@ -192,6 +217,7 @@ fun AddRoomBottomSheet(
                                 },
                             )
                         }
+                        Spacer(Modifier.height(48.dp))
                     }
                     AddRoomStep.Success -> {
                         AddRoomSuccessContent(roomName = roomName.trim())
@@ -200,16 +226,12 @@ fun AddRoomBottomSheet(
             }
             when (step) {
                 AddRoomStep.Success -> {
-                    ZhijiaButton(
+                    AddRoomPrimaryButton(
                         onClick = onDismiss,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
+                            .padding(horizontal = AddRoomSheetHorizontalPadding)
                             .padding(top = 16.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = CoShellMint,
-                            contentColor = CoShellInk,
-                        ),
                     ) {
                         Text(stringResource(R.string.done))
                     }
@@ -273,19 +295,49 @@ private fun AddRoomCloseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(
-        onClick = onClick,
+    // 可见圆底约 20dp，点击热区约 40dp
+    Box(
         modifier = modifier
             .size(40.dp)
-            .background(CoShellInk, CircleShape),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Filled.Close,
-            contentDescription = stringResource(R.string.cancel),
-            tint = Color.White,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(CoShellInk, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = stringResource(R.string.cancel),
+                tint = Color.White,
+                modifier = Modifier.size(10.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun AddRoomPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    ZhijiaButton(
+        onClick = onClick,
+        modifier = modifier.height(AddRoomSheetButtonHeight),
+        shape = AddRoomSheetButtonShape,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = CoShellMint,
+            contentColor = CoShellInk,
+        ),
+        content = content,
+    )
 }
 
 @Composable
@@ -297,18 +349,13 @@ private fun AddRoomStepFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(top = 20.dp),
+            .padding(horizontal = AddRoomSheetHorizontalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ZhijiaButton(
+        AddRoomPrimaryButton(
             onClick = onPrimary,
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                containerColor = CoShellMint,
-                contentColor = CoShellInk,
-            ),
         ) {
             Text(primaryLabel)
         }
@@ -432,6 +479,11 @@ private fun PhotoChoice(
             modifier = Modifier.matchParentSize(),
         )
         if (selected) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.3f)),
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
