@@ -74,6 +74,7 @@ fun AuthFlow() {
                 } else {
                     null
                 },
+                onFlushPendingLabFields = debugBackend.flushPendingLabFieldChanges,
             )
         }
         composable("debug_lab") {
@@ -96,7 +97,7 @@ fun AuthFlow() {
                 onSubmit = viewModel::verify,
                 onResend = viewModel::sendCode,
                 onBack = { navController.popBackStack() },
-                showMockOtpHint = graph.debugBackend.usesBuiltInMock(),
+                showMockOtpHint = false,
                 showLabOtpHint = graph.debugBackend.usesLocalFakeCloud(),
             )
         }

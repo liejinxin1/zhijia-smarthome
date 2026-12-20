@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.zhijia.app.data.deviceprogram.DeviceControlCommand
 import com.zhijia.app.data.deviceprogram.DeviceProgramState
 import com.zhijia.app.data.deviceprogram.DeviceProgramType
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
 
 @Composable
 fun DeviceProgramSlotControls(
@@ -47,10 +47,10 @@ fun DeviceProgramSlotControls(
             DeviceProgramType.Lock -> {
                 val locked = (state as? DeviceProgramState.Lock)?.locked != false
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onCommand(DeviceControlCommand.SetLocked(false)) }, enabled = enabled) {
+                    ZhijiaButton(onClick = { onCommand(DeviceControlCommand.SetLocked(false)) }, enabled = enabled) {
                         Text("解锁")
                     }
-                    OutlinedButton(onClick = { onCommand(DeviceControlCommand.SetLocked(true)) }, enabled = enabled) {
+                    ZhijiaOutlinedButton(onClick = { onCommand(DeviceControlCommand.SetLocked(true)) }, enabled = enabled) {
                         Text("上锁")
                     }
                 }
@@ -59,10 +59,10 @@ fun DeviceProgramSlotControls(
             DeviceProgramType.FanLight -> {
                 val s = state as? DeviceProgramState.FanLight
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onCommand(DeviceControlCommand.SetFan(true, s?.speed ?: 30)) }, enabled = enabled) {
+                    ZhijiaButton(onClick = { onCommand(DeviceControlCommand.SetFan(true, s?.speed ?: 30)) }, enabled = enabled) {
                         Text("开风扇")
                     }
-                    OutlinedButton(onClick = { onCommand(DeviceControlCommand.SetFan(false)) }, enabled = enabled) {
+                    ZhijiaOutlinedButton(onClick = { onCommand(DeviceControlCommand.SetFan(false)) }, enabled = enabled) {
                         Text("关风扇")
                     }
                 }
@@ -88,10 +88,10 @@ fun DeviceProgramSlotControls(
             DeviceProgramType.AirConditioner -> {
                 val s = state as? DeviceProgramState.AirConditioner
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onCommand(DeviceControlCommand.SetAcPower(true)) }, enabled = enabled) {
+                    ZhijiaButton(onClick = { onCommand(DeviceControlCommand.SetAcPower(true)) }, enabled = enabled) {
                         Text("开空调")
                     }
-                    OutlinedButton(onClick = { onCommand(DeviceControlCommand.SetAcPower(false)) }, enabled = enabled) {
+                    ZhijiaOutlinedButton(onClick = { onCommand(DeviceControlCommand.SetAcPower(false)) }, enabled = enabled) {
                         Text("关空调")
                     }
                 }
@@ -140,8 +140,8 @@ fun DeviceProgramSlotControls(
 @Composable
 private fun LightPowerRow(on: Boolean, enabled: Boolean, onCommand: (DeviceControlCommand) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { onCommand(DeviceControlCommand.SetPower(true)) }, enabled = enabled) { Text("开灯") }
-        OutlinedButton(onClick = { onCommand(DeviceControlCommand.SetPower(false)) }, enabled = enabled) { Text("关灯") }
+        ZhijiaButton(onClick = { onCommand(DeviceControlCommand.SetPower(true)) }, enabled = enabled) { Text("开灯") }
+        ZhijiaOutlinedButton(onClick = { onCommand(DeviceControlCommand.SetPower(false)) }, enabled = enabled) { Text("关灯") }
     }
     Text("状态：${if (on) "亮" else "灭"}", style = MaterialTheme.typography.bodySmall)
 }

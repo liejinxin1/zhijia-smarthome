@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -25,8 +26,9 @@ import com.zhijia.app.BuildConfig
 import com.zhijia.app.R
 import com.zhijia.app.data.lab.BackendMode
 import com.zhijia.app.di.LocalAppGraph
+import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
 import com.zhijia.app.ui.theme.ZhijiaTheme
-import androidx.compose.material3.Button
+import com.zhijia.app.ui.theme.ZhijiaButton
 
 @Composable
 fun SettingsScreen(
@@ -46,6 +48,8 @@ fun SettingsScreen(
     apiBasePreview: String? = null,
     backendApplied: Boolean = false,
     mqttStatusBanner: String? = null,
+    @StringRes screenTitleRes: Int = R.string.settings_title,
+    @StringRes screenSubtitleRes: Int = R.string.settings_subtitle,
     modifier: Modifier = Modifier,
 ) {
     val graph = if (BuildConfig.DEBUG) LocalAppGraph.current else null
@@ -61,11 +65,15 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
+                text = stringResource(screenTitleRes),
+                style = if (screenTitleRes == R.string.tab_profile) {
+                    ZhijiaMainTabPageTitle
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
             )
             Text(
-                text = stringResource(R.string.settings_subtitle),
+                text = stringResource(screenSubtitleRes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -102,7 +110,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.device_program_title),
                 body = stringResource(R.string.device_program_settings_body),
             )
-            Button(onClick = { graph.enterDeviceProgramMode() }) {
+            ZhijiaButton(onClick = { graph.enterDeviceProgramMode() }) {
                 Text(stringResource(R.string.device_program_enter))
             }
         }

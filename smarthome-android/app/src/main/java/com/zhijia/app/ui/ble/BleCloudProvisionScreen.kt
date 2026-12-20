@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +20,7 @@ import com.zhijia.app.R
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.ui.auth.InlineError
+import com.zhijia.app.ui.theme.ZhijiaButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,14 +67,14 @@ fun BleCloudProvisionScreen(
             }
             viewModel.error?.let { InlineError(it) }
             viewModel.boundDeviceId?.let { deviceId ->
-                Button(
+                ZhijiaButton(
                     onClick = { onOpenDevice(deviceId) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.ble_cloud_open_device))
                 }
             }
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            ZhijiaButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.back))
             }
         }

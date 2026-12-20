@@ -3,6 +3,8 @@
     <string name="app_name">智家</string>
 
     <string name="tab_home">首页</string>
+    <string name="tab_rooms">房间</string>
+    <string name="tab_profile">我的</string>
     <string name="tab_scenes">场景</string>
     <string name="tab_settings">设置</string>
 
@@ -11,6 +13,15 @@
     <string name="home_title">设备</string>
     <string name="home_subtitle">设备列表示例数据。登录和家庭已经走账号接口。</string>
     <string name="home_subtitle_lab">设备来自本机实验室假云；MQTT 会刷新 lock / light 等设备状态行。</string>
+    <string name="home_default_name">我的家庭</string>
+    <string name="home_status_devices">%1$d 台设备</string>
+    <string name="home_status_online">%1$d 台在线</string>
+    <string name="home_section_scenes">场景</string>
+    <string name="home_scenes_empty">还没有场景</string>
+    <string name="device_light_intensity">亮度</string>
+    <string name="device_ac_power">空调</string>
+    <string name="device_ac_adjust">调节</string>
+    <string name="home_section_frequent">常用设备</string>
     <string name="home_summary">%1$d 台设备 · %2$d 台在线</string>
     <string name="home_empty">还没有设备</string>
     <string name="status_online">在线</string>
@@ -21,6 +32,30 @@
     <string name="scenes_title">场景</string>
     <string name="scenes_subtitle">常用场景占位。点卡片只会提示，不会控制真实设备。</string>
     <string name="scene_pending">「%1$s」还不能执行，接入智家架构后再接上。</string>
+
+    <string name="rooms_title">房间</string>
+    <string name="rooms_empty">还没有设置房间名的设备</string>
+    <string name="rooms_device_count">%1$d 台设备</string>
+    <string name="rooms_power_status">%1$d/%2$d 开启</string>
+    <string name="room_detail_devices">设备</string>
+    <string name="room_not_found">找不到这个房间。</string>
+    <string name="room_devices_empty">这个房间还没有设备</string>
+    <string name="room_add_button">添加房间</string>
+    <string name="room_add_title_name">房间名</string>
+    <string name="room_add_name_placeholder">输入房间名</string>
+    <string name="room_add_clear_name">清除</string>
+    <string name="room_add_continue">继续</string>
+    <string name="room_add_devices_to">添加设备到</string>
+    <string name="room_add_success_added">%1$s 已添加</string>
+    <string name="room_add_name_required">请输入房间名</string>
+    <string name="room_add_duplicate">该房间名已存在</string>
+    <string name="room_add_no_devices_hint">当前家庭还没有已添加的设备，可直接完成创建空房间。</string>
+    <string name="room_add_confirm">完成</string>
+    <string name="room_add_success_body">房间「%1$s」已添加。</string>
+    <string name="next">下一步</string>
+    <string name="done">完成</string>
+
+    <string name="profile_subtitle">账号、调试与版本信息。</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_subtitle">账号、示例数据和版本。</string>
@@ -38,15 +73,14 @@
     <string name="settings_version_body">%1$s</string>
 
     <string name="settings_debug_backend_title">App 接实验室（Wave1）</string>
-    <string name="settings_debug_backend_body">Mock 内建：离线 / CI，走 MockBackend。App 接实验室：Retrofit 连本机实验室（Wave0），配网成功打真 HTTP devices:commissioned，MQTT 订 home/{homeId}/#。改选项后会热重建实例。</string>
-    <string name="settings_backend_mock">Mock 内建</string>
+    <string name="settings_debug_backend_body">Retrofit 连实验室或真云 HTTP，配网成功走 devices:commissioned，MQTT 订 home/{homeId}/#。改宿主机或端口后会热重建实例。</string>
     <string name="settings_backend_lab">App 接实验室</string>
     <string name="settings_backend_selected">当前</string>
     <string name="settings_lab_host">实验室宿主机（真机填电脑局域网 IP；官方 AVD 可留空用 10.0.2.2；雷电 adb reverse 用 127.0.0.1）</string>
     <string name="settings_http_port">实验室 HTTP 端口（smarthome-cloud 默认真云 18080；旧 Wave0 实验室 8080。保存后不会因升级自动改动）</string>
     <string name="settings_mqtt_port">MQTT 端口（smarthome-cloud 默认真云映射 1884）</string>
     <string name="settings_api_base_preview">当前 baseUrl：%1$s</string>
-    <string name="settings_backend_hot_reload_hint">切换 Mock / App 接实验室或改宿主机 / 端口后会立即热重建 Retrofit 与 MQTT（无需杀进程）。请仍保持 Wave0 映射与 adb reverse 端口一致。</string>
+    <string name="settings_backend_hot_reload_hint">改宿主机或端口后会立即热重建 Retrofit 与 MQTT（无需杀进程）。请保持 docker 映射与 adb reverse 端口一致。</string>
     <string name="settings_backend_applied">后端已热切换，HTTP/MQTT 已按当前设置重建。</string>
     <string name="mqtt_disconnected_banner">MQTT 未连接：请检查本机实验室 Broker、adb reverse 与 App 接实验室端口。</string>
     <string name="mqtt_state_line">MQTT 状态：%1$s</string>

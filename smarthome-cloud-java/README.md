@@ -146,3 +146,13 @@ MQTT 桥接已订阅 `home/+/device/+/state` 与 `.../event`（事件以日志�
 | `scripts/` | `smoke_test.sh` |
 
 认证/会话采用常规后端设计（JWT + 刷新令牌 + 可选 step-up）；设备与 MQTT 侧与 App 契约对齐。未实现 `/_lab/*` 与 `GET /v1/lab/device-behavior`。
+
+## 接口路径约定
+
+App 用到的 `/v1` 接口，路径里不再放 `home_id`、`session_id`、`device_id` 这类资源编号。
+
+- **POST**：编号放在 JSON Body。后端先检查编号是否合规，再查库或继续处理。原来 Body 里已有的业务字段保留。
+- **GET**：编号放在查询参数（URL 的 `?` 后面），例如 `GET /v1/homes/detail?home_id=...`。
+- **DELETE**：编号也放在查询参数，不放 Body。例如 `DELETE /v1/auth/sessions?session_id=...`。
+
+没有路径编号的接口保持不变，例如 `GET /v1/homes`、`POST /v1/homes`、登录验证码相关接口。管理接口 `/_admin/**` 仍按原路径工作。

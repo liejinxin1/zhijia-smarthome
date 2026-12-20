@@ -10,6 +10,7 @@ import com.zhijia.app.data.api.CommissioningApi
 import com.zhijia.app.data.commission.DeviceDetailRepository
 import com.zhijia.app.data.api.model.DeviceDetail
 import com.zhijia.app.data.lab.DeviceMqttStateHub
+import com.zhijia.app.data.model.tsl.DeviceCategory
 import com.zhijia.app.data.model.tsl.StandardDeviceRegistry
 import com.zhijia.app.data.model.tsl.ThingSpec
 import com.zhijia.app.data.provision.LocalPresentation
@@ -30,6 +31,7 @@ class DeviceDetailViewModel(
     private val deviceId: String,
 ) : ViewModel() {
     var detail by mutableStateOf<DeviceDetail?>(null)
+    var deviceMissing by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
     var accessSample by mutableStateOf<String?>(null)
@@ -132,6 +134,7 @@ class DeviceDetailViewModel(
         viewModelScope.launch {
             loading = true
             error = null
+            deviceMissing = false
             val homeId = session.currentHomeId()
             val access = session.authorizedAccess()
             if (homeId == null || access == null) {
@@ -154,12 +157,113 @@ class DeviceDetailViewModel(
                 }
             }
             when (val loaded = repository.loadDetail(deviceId)) {
-                is ApiResult.Ok -> detail = loaded.value
-                is ApiResult.Err -> error = messages.of(loaded.error)
+                is ApiResult.Ok -> {
+                    val currentHome = session.currentHomeId()
+                    if (currentHome != null && loaded.value.homeId != currentHome) {
+                        deviceMissing = true
+                        detail = null
+                    } else {
+                        detail = loaded.value
+                        deviceMissing = false
+                    }
+                }
+                is ApiResult.Err -> {
+                    if (loaded.error.code == "device_not_found" ||
+                        loaded.error.httpStatus == 404
+                    ) {
+                        deviceMissing = true
+                        detail = null
+                    } else {
+                        error = messages.of(loaded.error)
+                    }
+                }
             }
             mqttStateLine = mqttHub.liveState(deviceId)?.summary
             loading = false
         }
+    }
+
+    fun controlLayout(): DeviceControlLayout {
+        if (deviceMissing) return DeviceControlLayout.Missing
+        val spec = thingSpec
+        if (spec.category == DeviceCategory.Lock || isLockKind()) {
+            return DeviceControlLayout.Lock
+        }
+        if (spec.category == DeviceCategory.FanLight || deviceFieldKeys().contains("fan_on")) {
+            return DeviceControlLayout.Generic
+        }
+        if (usesAirConditionerLayout()) {
+            return DeviceControlLayout.AirConditioner
+        }
+        if (isLightLayoutEligible()) {
+            return if (deviceHasBrightness()) {
+                DeviceControlLayout.LightWithBrightness
+            } else {
+                DeviceControlLayout.LightPowerOnly
+            }
+        }
+        return DeviceControlLayout.Generic
+    }
+
+    /** 本机实际上报的字段（能力、影子、实时 MQTT），不含标准模板补全项 */
+    private fun deviceFieldKeys(): Set<String> {
+        val keys = mutableSetOf<String>()
+        detail?.capabilities?.keys?.let { keys.addAll(it) }
+        presentation.shadow(deviceId)?.keys?.let { keys.addAll(it) }
+        mqttHub.liveState(deviceId)?.fields?.keys?.let { keys.addAll(it) }
+        return keys
+    }
+
+    fun deviceHasBrightness(): Boolean {
+        val keys = deviceFieldKeys()
+        return keys.contains("brightness") || keys.contains("light_brightness")
+    }
+
+    fun deviceHasTargetTemperature(): Boolean {
+        val keys = deviceFieldKeys()
+        return keys.contains("target_temp") || keys.contains("target_temperature")
+    }
+
+    /** 空调页：本机是空调，或实际上报含目标温度（二者任一） */
+    private fun usesAirConditionerLayout(): Boolean = isAcDevice() || deviceHasTargetTemperature()
+
+    private fun isAcDevice(): Boolean {
+        if (thingSpec.category == DeviceCategory.AirConditioner) return true
+        val id = deviceId.lowercase()
+        if (id.startsWith("ac-") || id.startsWith("air")) return true
+        val model = detail?.model.orEmpty()
+        if (id.startsWith("dp-") && model.contains("AC", ignoreCase = true)) return true
+        val m = model.lowercase()
+        return m.contains("zh-ac") || m.contains("aircon")
+    }
+
+    private fun isLightLayoutEligible(): Boolean {
+        if (usesAirConditionerLayout()) return false
+        if (deviceFieldKeys().contains("fan_on")) return false
+        val spec = thingSpec
+        if (spec.category == DeviceCategory.Light) return true
+        return isLightKind()
+    }
+
+    fun brightnessPercent(): Int {
+        val raw = liveValues["brightness"] ?: liveValues["light_brightness"]
+        return when (raw) {
+            is Number -> raw.toInt().coerceIn(1, 100)
+            else -> if (lightIsOn()) 100 else 1
+        }
+    }
+
+    fun targetTemperature(): Int {
+        val raw = liveValues["target_temp"] ?: liveValues["target_temperature"]
+        return when (raw) {
+            is Number -> raw.toInt().coerceIn(16, 30)
+            else -> 24
+        }
+    }
+
+    fun acPowerOn(): Boolean {
+        val raw = liveValues["power"] ?: liveValues["on"]
+        return raw == true || raw.toString() == "true" || raw == 1.0
     }
 
     fun failNextProbe() {
@@ -204,12 +308,16 @@ class DeviceDetailViewModel(
     }
 
     fun toggleLock() {
-        viewModelScope.launch {
-            commandMessage = null
-            val homeId = session.currentHomeId() ?: return@launch
-            val action = if (lockIsUnlocked()) "lock" else "unlock"
-            val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
-            commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+        if (labMode()) {
+            viewModelScope.launch {
+                commandMessage = null
+                val homeId = session.currentHomeId() ?: return@launch
+                val action = if (lockIsUnlocked()) "lock" else "unlock"
+                val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
+                commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+            }
+        } else {
+            setProperty("locked", lockIsUnlocked())
         }
     }
 

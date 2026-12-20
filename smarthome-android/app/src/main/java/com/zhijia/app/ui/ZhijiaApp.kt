@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +33,7 @@ import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.navigation.ZhijiaDestination
 import com.zhijia.app.navigation.ZhijiaNavHost
+import com.zhijia.app.ui.settings.rememberDebugBackendUiState
 import com.zhijia.app.ui.auth.AuthFlow
 import com.zhijia.app.ui.auth.CreateHomeScreen
 import com.zhijia.app.ui.auth.CreateHomeViewModel
@@ -139,35 +137,26 @@ private fun MainShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val snackbarHostState = remember { SnackbarHostState() }
+    val graph = LocalAppGraph.current
+    val debugBackendUi = rememberDebugBackendUiState(graph, snackbarHostState)
     val showBar = currentRoute in ZhijiaDestination.entries.map { it.route }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showBar) {
-                NavigationBar {
-                    ZhijiaDestination.entries.forEach { destination ->
-                        NavigationBarItem(
-                            selected = currentRoute == destination.route,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(destination.labelRes)) },
-                        )
-                    }
-                }
+                ZhijiaFloatingNavBar(
+                    currentRoute = currentRoute,
+                    onNavigate = { destination ->
+                        navController.navigate(destination.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
             }
         },
     ) { innerPadding ->
@@ -176,6 +165,7 @@ private fun MainShell(
             snackbarHostState = snackbarHostState,
             homeName = homeName,
             accountLabel = accountLabel,
+            debugBackendUi = debugBackendUi,
             modifier = Modifier.padding(innerPadding),
         )
     }

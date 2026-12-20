@@ -148,10 +148,7 @@ adb reverse tcp:1884 tcp:1884
 
 官方 AVD 仍优先用 **10.0.2.2**；真机不要用 `10.0.2.2`（那是模拟器专用别名）。
 
-在 App **设置 → App 接实验室（Wave1）** 里可切：
-
-- **Mock 内建**：`MockBackend` + `MockCommissioning`，不连 Broker（离线 / CI 兜底；Gradle 仍保留 `useMockApi` 字段）。
-- **App 接实验室**（Debug 默认）：`RemoteZhijiaApi` 连 Wave0 本机实验室 + 登录后 MQTT 订阅 `home/{homeId}/#`；配网 UI 仍走 `FakeCommissioner` 本地通道模拟，**发现列表只读产品接口** `GET /v1/homes/{home_id}/devices:discoverable`（需登录）；成功回调 `POST .../devices:commissioned`，`adapter=lab` 且 `client_device_temp_id` **必须等于仓内 id**（如 `light-002`）。**禁止** App 调用 `/_lab/*` 或 `/v1/lab/discoverable-devices` 作主发现源；Mock 内建模式仍用内存演示列表给 CI。
+在 App **设置 → App 接实验室（Wave1）**（仅 Debug）可改宿主机与端口。运行时一律 **`RemoteZhijiaApi` + MQTT**：登录后订阅 `home/{homeId}/#`；配网 UI 走 `FakeCommissioner` 本地通道，**发现列表只读产品接口** `GET /v1/devices:discoverable?home_id=`（需登录）；成功回调 `POST /v1/devices:commissioned`（`home_id` 在 Body），`adapter=lab` 且 `client_device_temp_id` **必须等于仓内 id**（如 `light-002`）。**禁止** App 调用 `/_lab/*` 或 `/v1/lab/discoverable-devices` 作主发现源。
 
 HTTP / MQTT **宿主机地址**与端口可在同一张卡片里修改（官方 AVD 默认可 **10.0.2.2**、HTTP **8080**、MQTT **1884**；**真机须填电脑局域网 IP**）。**改模式、宿主机或端口后会热重建** Retrofit/MQTT（见设置卡片文案，无需杀进程）。
 
@@ -161,16 +158,16 @@ HTTP / MQTT **宿主机地址**与端口可在同一张卡片里修改（官方 
 2. 官方 AVD 可跳过 reverse；雷电等将宿主机设为 **127.0.0.1** 并执行与映射一致的 `adb reverse`（见上表）。
 3. `./gradlew :app:assembleDebug`，Run 到模拟器；设置里确认 **App 接实验室**、宿主机与端口。
 4. 登录（手机号 + OTP **123456**）→ 创建家庭 → 首页可见已配设备；**添加设备** 时列表来自 `devices:discoverable`（仓内未绑定的替身，如 **lock-001**、**light-002**）。在 Wave0 改假设备 state 或详情页发 MQTT `cmd`（锁 `action=lock|unlock`，灯 `on|off`），首页 / 详情应出现 **MQTT 状态** 行并随动。
-5. **模拟设备** 保持开启时可走 Matter / BLE / SoftAP 演示配网；接实验室时须**先选列表中的替身 id**，禁止手填 demo id（matter-lock / ble-bulb 仅 Mock 内建）。
+5. **模拟设备** 保持开启时可走 Matter / BLE / SoftAP 演示配网；接实验室时须**先选列表中的替身 id**，禁止手填历史 demo id。
 
 ### App 接实验室：添加替身（Parity-A）
 
 1. 在 **smarthome-lab** 按文档启动 Wave0（fake-cloud + MQTT），并用 **`/_lab/standins` 或管理脚本** 在仓内登记/启动替身（App **不**直接调 `/_lab`）。
-2. App：**App 接实验室** → 登录进家 → **添加设备** → 选 Matter / BLE 等通道 → 列表应等于 `GET /v1/homes/{home_id}/devices:discoverable` 返回的 `devices`。
+2. App：**App 接实验室** → 登录进家 → **添加设备** → 选 Matter / BLE 等通道 → 列表应等于 `GET /v1/devices:discoverable?home_id=` 返回的 `devices`。
 3. 选中一台（如 **light-002**）→ **开始绑定** → 成功后假云设备主键即为该 id；详情页可 **开锁/上锁、开灯/关灯**（MQTT `home/{homeId}/device/{deviceId}/cmd`，payload `{ "action": "unlock" }` 等）。
 4. 若列表为空：先在 lab 仓创建替身并确认其 `discoverable=true`；**不要**在 App 手填设备 id。
 
-Gradle `app/build.gradle.kts` 里 **`useMockApi = true` 未删除**：仅作 CI / 文档说明；运行时以后端模式开关为准。Release 或非 Debug 包默认 Mock 内建。
+Gradle `app/build.gradle.kts` 里 **`useMockApi` 字段仅作文档说明**；所有构建运行时均走 `RemoteZhijiaApi` / MQTT。
 
 ### App 接实验室：已知缺口与 follow-up
 
@@ -191,7 +188,7 @@ Gradle `app/build.gradle.kts` 里 **`useMockApi = true` 未删除**：仅作 CI 
 | 已属他人 / 拒绝 | `reject`（cmd 侧） | `reject` 或 `claim_denied` | 已属他人 / 转移令牌 |
 | 假云再绑预置设备 | （假云 `device_owned`） | `claim_denied` 或保持 `normal` 且上报 `serial_hint=lock-001` | 已属他人 |
 
-Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR），正文 `{ "behavior": "normal|timeout|claim_denied|reject" }`，与 `fake-devices/device.js` 环境变量一致。可选 **`POST /v1/lab/commissioning/sessions/{id}/drive`** 或 `POST .../homes/{homeId}/commissioning/sessions/{id}/drive` 触发假设备应答；App 在 `timeout` 时会轮询 `GET .../commissioning/sessions/{id}` 直至 `failed` / `commission_timeout`。
+Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR），正文 `{ "behavior": "normal|timeout|claim_denied|reject" }`，与 `fake-devices/device.js` 环境变量一致。可选 **`POST /v1/lab/commissioning/sessions/{id}/drive`** 或 `POST .../homes/{homeId}/commissioning/sessions/{id}/drive` 触发假设备应答；App 在 `timeout` 时会轮询 `GET /v1/commissioning/sessions/detail?home_id=&session_id=` 直至 `failed` / `commission_timeout`。
 
 **本机步骤（claim_denied）**：
 
@@ -208,7 +205,7 @@ Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR）�
 
 ### 双端踢端演示
 
-假云 **`DELETE /v1/auth/sessions/:id`** 会删除会话并作废该 session 的 access token。App **账号与安全** 已调用 `RemoteZhijiaApi.deleteSession`；被踢端在 **下一次受保护 API** 收到 `401` + `error.code=unauthorized` 时会 **清本地令牌并回到欢迎页**（Retrofit 统一处理 + 接实验室时每 15s `listHomes` 探测）。
+假云 **`DELETE /v1/auth/sessions?session_id=`** 会删除会话并作废该 session 的 access token。App **账号与安全** 已调用 `RemoteZhijiaApi.deleteSession`；被踢端在 **下一次受保护 API** 收到 `401` + `error.code=unauthorized` 时会 **清本地令牌并回到欢迎页**（Retrofit 统一处理 + 接实验室时每 15s `listHomes` 探测）。
 
 **两会话步骤（推荐：curl 第二会话）**：
 
@@ -226,7 +223,7 @@ Wave0 需暴露 **`GET /v1/lab/device-behavior`**（smarthome-lab 配套 PR）�
 BASE=http://127.0.0.1:8080/v1
 # 登录 B…
 curl -s -H "Authorization: Bearer $ACCESS_B" "$BASE/homes"   # 踢前 200
-curl -s -X DELETE -H "Authorization: Bearer $ACCESS_A" "$BASE/auth/sessions/$SESSION_B"
+curl -s -X DELETE -H "Authorization: Bearer $ACCESS_A" "$BASE/auth/sessions?session_id=$SESSION_B"
 curl -s -H "Authorization: Bearer $ACCESS_B" "$BASE/homes"   # 踢后 401
 ```
 
@@ -264,7 +261,7 @@ Debug 包已合并 `INTERNET`（`src/debug/AndroidManifest.xml`），App 接实�
 
 验收以模拟器 / mock 为准（无真机也可完成），真机联调可选，不阻塞验收。
 
-W1 是纯软件账号。W2 的配网也没有真机：`InMemoryFakeCommissioner` 走 Matter、BLE、SoftAP，云侧是 `MockCommissioning`。设置里的「模拟设备」默认开启。关掉之后，添加设备会停在「真机未接」，不会崩溃。
+W1 是纯软件账号。W2 配网无真机时：`LabDiscoverableFakeCommissioner` 结合云端可发现列表走 Matter、BLE、SoftAP，云侧是 `RemoteZhijiaApi`。设置里的「模拟设备」默认开启。关掉之后，添加设备会停在「真机未接」，不会崩溃。
 
 Wi-Fi 名称和密码只进内存里的 `WifiVault`，不会出现在 `devices:commissioned` 请求、日志或转移令牌里。名称和房间只保存在本机，因为合同没有这两个上报字段。
 
@@ -282,7 +279,7 @@ Wi-Fi 名称和密码只进内存里的 `WifiVault`，不会出现在 `devices:c
 8. 详情里「转移设备」会再要一次验证码 `123456`，屏幕上给出 24 小时令牌。用另一个账号在「认领转移」里贴上。
 9. 「解绑设备」同样要验证码，成功后设备从家里消失，并留下 `removed` 事件。
 
-合同路径：`POST /homes/{id}/commissioning/sessions`，`POST /homes/{id}/devices:commissioned`，能力探测、解绑和转移都按冻结字段实现。
+合同路径：`POST /v1/commissioning/sessions`（`home_id` 在 Body），`POST /v1/devices:commissioned`（`home_id` 在 Body）。GET / DELETE 的家庭、会话、设备编号放在查询参数。能力探测、解绑和转移都按冻结字段实现。路径里不再放资源编号。
 
 后续 M3～M5 仍按模拟器验收：
 
@@ -341,7 +338,7 @@ Wi-Fi 名称和密码只进内存里的 `WifiVault`，不会出现在 `devices:c
 app/src/main/java/com/zhijia/app/
   MainActivity.kt              唯一 Activity
   data/api/                    合同模型、AuthApi、HomeApi
-  data/api/mock/MockBackend.kt 本地 OTP、令牌、会话、家庭
+  app/src/test/.../mock/MockBackend.kt  单元测试用会话替身（不进 APK）
   data/api/remote/             Retrofit 真接口
   data/session/                Keystore 会话与过期刷新
   data/unlock/                 远程开锁 confirmToken 钩子，未实现

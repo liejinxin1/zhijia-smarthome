@@ -115,6 +115,34 @@ class HomeDevicesViewModel(
             mqttStatus != MqttConnectionStatus.Idle
     }
 
+    /** 实验室 MQTT 字段中的开关状态，无字段时视为关。 */
+    fun powerOn(device: CloudDevice): Boolean {
+        mqttRevision
+        val fields = mqttHub.liveState(device.id)?.fields.orEmpty()
+        val on = fields["on"] ?: fields["power"]
+        return on == true || on.toString() == "true" || on == 1.0
+    }
+
+    fun canTogglePower(device: CloudDevice): Boolean =
+        labMode() && isLightKind(device) && deviceOnline(device)
+
+    /** 与设备详情页灯光控制相同：实验室下对灯类设备发 MQTT 开关指令。 */
+    fun setPower(device: CloudDevice, on: Boolean) {
+        if (!canTogglePower(device)) return
+        viewModelScope.launch {
+            val homeId = session.currentHomeId() ?: return@launch
+            val action = if (on) "on" else "off"
+            mqttHub.publishCommand(homeId, device.id, mapOf("action" to action))
+        }
+    }
+
+    private fun isLightKind(device: CloudDevice): Boolean {
+        val id = device.id.lowercase()
+        if (id.startsWith("light-")) return true
+        val live = mqttHub.liveState(device.id)?.fields.orEmpty()
+        return live.containsKey("on") || live.containsKey("brightness")
+    }
+
     private companion object {
         const val PENDING_POLL_MS = 2_500L
     }

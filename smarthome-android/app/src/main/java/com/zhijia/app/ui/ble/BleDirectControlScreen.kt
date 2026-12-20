@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -34,6 +32,8 @@ import com.zhijia.app.data.deviceprogram.DeviceProgramType
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import com.zhijia.app.ui.auth.InlineError
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -141,7 +141,7 @@ fun BleDirectControlScreen(
             }
 
             if (viewModel.connectionPhase == BleDirectConnectionState.Phase.Disconnected || !controlsOn) {
-                Button(
+                ZhijiaButton(
                     onClick = viewModel::reconnectWithScan,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !viewModel.rescanning,
@@ -172,10 +172,10 @@ private fun LightControls(
         style = MaterialTheme.typography.bodyLarge,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onOn, enabled = enabled) {
+        ZhijiaButton(onClick = onOn, enabled = enabled) {
             Text(stringResource(R.string.device_light_on))
         }
-        OutlinedButton(onClick = onOff, enabled = enabled) {
+        ZhijiaOutlinedButton(onClick = onOff, enabled = enabled) {
             Text(stringResource(R.string.device_light_off))
         }
     }
@@ -197,10 +197,10 @@ private fun LockControls(
         style = MaterialTheme.typography.bodyLarge,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onUnlock, enabled = enabled) {
+        ZhijiaButton(onClick = onUnlock, enabled = enabled) {
             Text(stringResource(R.string.device_program_unlock))
         }
-        OutlinedButton(onClick = onLock, enabled = enabled) {
+        ZhijiaOutlinedButton(onClick = onLock, enabled = enabled) {
             Text(stringResource(R.string.device_program_lock))
         }
     }

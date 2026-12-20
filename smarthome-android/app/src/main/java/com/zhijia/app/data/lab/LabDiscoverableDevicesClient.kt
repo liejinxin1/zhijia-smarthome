@@ -81,10 +81,6 @@ class LabDiscoverableStore(
     }
 
     suspend fun refresh(accessToken: String, homeId: String): ApiResult<Int> {
-        if (!debugBackend.usesLocalFakeCloud()) {
-            invalidate()
-            return ApiResult.Ok(0)
-        }
         return when (val result = commissioning().listDiscoverableDevices(accessToken, homeId)) {
             is ApiResult.Err -> result
             is ApiResult.Ok -> {

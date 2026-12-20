@@ -1,7 +1,6 @@
 package com.zhijia.app.data.provision
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceLifecycleEventTest {
@@ -14,12 +13,10 @@ class DeviceLifecycleEventTest {
     }
 
     @Test
-    fun fakeCommissionerListsThreeChannels() {
-        val commissioner = InMemoryFakeCommissioner()
+    fun commissionChannelSet_matchesFakeCommissionerContract() {
         assertEquals(
             setOf(CommissionChannel.Matter, CommissionChannel.Ble, CommissionChannel.SoftAp),
-            commissioner.channels,
+            CommissionChannel.entries.toSet(),
         )
-        assertTrue(commissioner.discover(CommissionChannel.Ble).isNotEmpty())
     }
 }

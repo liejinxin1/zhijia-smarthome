@@ -17,6 +17,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.zhijia.app.ui.settings.DebugBackendUiState
 import androidx.navigation.navArgument
 import android.net.Uri
 import com.zhijia.app.R
@@ -26,11 +27,11 @@ import com.zhijia.app.data.deviceprogram.bleDirectTypeWire
 import com.zhijia.app.data.deviceprogram.isBleDirectDevice
 import com.zhijia.app.ui.ble.BleCloudProvisionScreen
 import com.zhijia.app.ui.deviceprogram.RequestBlePermissionsOnLaunch
+import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.api.model.OtpPurpose
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.zhijia.app.di.AppGraph
-import com.zhijia.app.ui.settings.rememberDebugBackendUiState
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import kotlinx.coroutines.delay
@@ -46,10 +47,19 @@ import com.zhijia.app.ui.commission.DeviceDetailScreen
 import com.zhijia.app.ui.commission.DeviceDetailViewModel
 import com.zhijia.app.ui.home.HomeDevicesViewModel
 import com.zhijia.app.ui.home.HomeScreen
-import com.zhijia.app.ui.scene.SceneScreen
+import com.zhijia.app.ui.profile.ProfileScreen
+import com.zhijia.app.ui.rooms.AddRoomBottomSheet
+import com.zhijia.app.ui.rooms.RoomDetailScreen
+import com.zhijia.app.ui.rooms.RoomPhotoResources
+import com.zhijia.app.ui.rooms.RoomsScreen
+import com.zhijia.app.ui.rooms.RoomsViewModel
+import com.zhijia.app.ui.rooms.buildDeviceTypeSummaries
+import com.zhijia.app.ui.rooms.buildRoomGroups
+import com.zhijia.app.ui.rooms.cloudDeviceTypeIcon
+import com.zhijia.app.ui.rooms.devicesInRoom
+import com.zhijia.app.ui.rooms.isRoomListed
 import com.zhijia.app.ui.settings.AccountSecurityScreen
 import com.zhijia.app.ui.settings.AccountViewModel
-import com.zhijia.app.ui.settings.SettingsScreen
 import com.zhijia.app.ui.stepup.StepUpScreen
 import com.zhijia.app.ui.stepup.StepUpViewModel
 import com.zhijia.app.ui.stepup.UnbindDeviceScreen
@@ -60,6 +70,7 @@ fun ZhijiaNavHost(
     snackbarHostState: SnackbarHostState,
     homeName: String,
     accountLabel: String,
+    debugBackendUi: DebugBackendUiState,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -67,6 +78,10 @@ fun ZhijiaNavHost(
         navController = navController,
         startDestination = ZhijiaDestination.Home.route,
         modifier = modifier,
+        enterTransition = { bottomTabEnterTransition(initialState, targetState) },
+        exitTransition = { bottomTabExitTransition(initialState, targetState) },
+        popEnterTransition = { bottomTabEnterTransition(initialState, targetState) },
+        popExitTransition = { bottomTabExitTransition(initialState, targetState) },
     ) {
         composable(ZhijiaDestination.Home.route) {
             val devicesViewModel: HomeDevicesViewModel = viewModel(
@@ -94,40 +109,124 @@ fun ZhijiaNavHost(
                 cloudDevices = devicesViewModel.devices,
                 cloudTitle = devicesViewModel::title,
                 cloudRoom = devicesViewModel::room,
-                cloudMqttState = devicesViewModel::mqttSummary,
                 cloudDeviceOnline = devicesViewModel::deviceOnline,
+                cloudPowerOn = devicesViewModel::powerOn,
+                cloudCanTogglePower = devicesViewModel::canTogglePower,
+                onCloudPowerChange = devicesViewModel::setPower,
                 mqttAlert = mqttAlert,
                 labMode = graph.usesLocalFakeCloud,
                 onAddDevice = { navController.navigate("add_device") },
                 onOpenDevice = { navController.navigate("device/$it") },
+                snackbarHostState = snackbarHostState,
             )
         }
-        composable(ZhijiaDestination.Scenes.route) {
-            SceneScreen(snackbarHostState = snackbarHostState)
+        composable(ZhijiaDestination.Rooms.route) {
+            val devicesViewModel: HomeDevicesViewModel = viewModel(
+                key = "home_devices",
+                factory = homeDevicesFactory(graph),
+            )
+            val roomsViewModel: RoomsViewModel = viewModel(
+                key = "rooms_vm",
+                factory = roomsViewModelFactory(graph),
+            )
+            val lifecycleOwner = LocalLifecycleOwner.current
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    devicesViewModel.refresh()
+                    roomsViewModel.reload()
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            val allDevices = devicesViewModel.devices
+            val roomGroups = buildRoomGroups(
+                devices = allDevices,
+                room = devicesViewModel::room,
+                poweredOn = devicesViewModel::powerOn,
+                deviceIcon = ::cloudDeviceTypeIcon,
+                userCreatedRooms = roomsViewModel.userCreatedRooms,
+            )
+            var showAddRoomSheet by remember { mutableStateOf(false) }
+            RoomsScreen(
+                groups = roomGroups,
+                typeSummaries = buildDeviceTypeSummaries(allDevices, ::cloudDeviceTypeIcon),
+                onOpenRoom = { name -> navController.navigate(AppRoutes.roomDetail(name)) },
+                onAddRoom = { showAddRoomSheet = true },
+            )
+            if (showAddRoomSheet) {
+                val existingNames = roomsViewModel.visibleRoomNames(allDevices, devicesViewModel::room)
+                AddRoomBottomSheet(
+                    devices = allDevices,
+                    deviceTitle = devicesViewModel::title,
+                    existingRoomNames = existingNames,
+                    onComplete = { name, photoAsset, deviceIds ->
+                        roomsViewModel.addUserRoom(
+                            roomName = name,
+                            photoAsset = photoAsset,
+                            selectedDeviceIds = deviceIds,
+                            devices = allDevices,
+                            displayExistingNames = existingNames,
+                            deviceTitle = devicesViewModel::title,
+                        )
+                    },
+                    onDismiss = { showAddRoomSheet = false },
+                )
+            }
         }
-        composable(ZhijiaDestination.Settings.route) {
-            var simulatedDevices by remember { mutableStateOf(graph.simulator.isEnabled()) }
-            val debugBackend = rememberDebugBackendUiState(graph, snackbarHostState)
-            SettingsScreen(
+        composable(
+            route = AppRoutes.ROOM_DETAIL,
+            arguments = listOf(navArgument("roomName") { type = NavType.StringType }),
+        ) { entry ->
+            val roomName = Uri.decode(entry.arguments?.getString("roomName").orEmpty())
+            val devicesViewModel: HomeDevicesViewModel = viewModel(
+                key = "home_devices",
+                factory = homeDevicesFactory(graph),
+            )
+            val lifecycleOwner = LocalLifecycleOwner.current
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    devicesViewModel.refresh()
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            val roomsViewModel: RoomsViewModel = viewModel(
+                key = "rooms_vm",
+                factory = roomsViewModelFactory(graph),
+            )
+            LaunchedEffect(Unit) { roomsViewModel.reload() }
+            val roomGroups = buildRoomGroups(
+                devices = devicesViewModel.devices,
+                room = devicesViewModel::room,
+                poweredOn = devicesViewModel::powerOn,
+                deviceIcon = ::cloudDeviceTypeIcon,
+                userCreatedRooms = roomsViewModel.userCreatedRooms,
+            )
+            val roomDevices = devicesInRoom(
+                devices = devicesViewModel.devices,
+                roomName = roomName,
+                room = devicesViewModel::room,
+            )
+            val photoResId = roomGroups.firstOrNull { it.roomName == roomName }?.photoResId
+                ?: RoomPhotoResources.photoResId(roomName)
+            RoomDetailScreen(
+                roomName = roomName,
+                photoResId = photoResId,
+                devices = roomDevices,
+                roomListed = isRoomListed(roomName, roomGroups),
+                title = devicesViewModel::title,
+                deviceOnline = devicesViewModel::deviceOnline,
+                powerOn = devicesViewModel::powerOn,
+                canTogglePower = devicesViewModel::canTogglePower,
+                onPowerChange = devicesViewModel::setPower,
+                onOpenDevice = { id -> navController.navigate("device/$id") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(ZhijiaDestination.Profile.route) {
+            ProfileScreen(
                 homeName = homeName,
                 accountLabel = accountLabel,
-                simulatedDevices = simulatedDevices,
-                onSimulatedDevices = { enabled ->
-                    simulatedDevices = enabled
-                    graph.simulator.setEnabled(enabled)
-                },
+                debugBackend = debugBackendUi,
                 onOpenAccount = { navController.navigate(AppRoutes.ACCOUNT) },
-                backendMode = debugBackend.backendMode,
-                onBackendMode = debugBackend.onBackendMode,
-                httpPort = debugBackend.httpPort,
-                onHttpPort = debugBackend.onHttpPort,
-                labHost = debugBackend.labHost,
-                onLabHost = debugBackend.onLabHost,
-                mqttPort = debugBackend.mqttPort,
-                onMqttPort = debugBackend.onMqttPort,
-                apiBasePreview = debugBackend.apiBasePreview,
-                backendApplied = debugBackend.backendApplied,
-                mqttStatusBanner = debugBackend.mqttStatusBanner,
             )
         }
         composable(AppRoutes.ACCOUNT) {
@@ -438,6 +537,7 @@ fun ZhijiaNavHost(
                 },
             )
             DeviceDetailScreen(
+                controlLayout = viewModel.controlLayout(),
                 detail = viewModel.detail,
                 localName = viewModel.localName(),
                 localRoom = viewModel.localRoom(),
@@ -446,10 +546,11 @@ fun ZhijiaNavHost(
                 mqttEventLine = viewModel.lastMqttEventLine,
                 showCloudDependentBanner = viewModel.showCloudDependentBanner(),
                 showGatewayBanner = viewModel.showGatewayBanner(),
-                showLockControls = viewModel.showLockControls(),
-                showLightControls = viewModel.showLightControls(),
                 lockUnlocked = viewModel.lockIsUnlocked(),
                 lightOn = viewModel.lightIsOn(),
+                brightnessPercent = viewModel.brightnessPercent(),
+                targetTemperature = viewModel.targetTemperature(),
+                acPowerOn = viewModel.acPowerOn(),
                 commandMessage = viewModel.commandMessage,
                 accessSample = viewModel.accessSample,
                 error = viewModel.error,
@@ -566,6 +667,14 @@ fun ZhijiaNavHost(
             )
         }
     }
+}
+
+private fun roomsViewModelFactory(graph: AppGraph) = GraphFactory {
+    RoomsViewModel(
+        session = graph.session,
+        userCreatedRoomsStore = graph.userCreatedRoomsStore,
+        presentation = graph.presentation,
+    )
 }
 
 private fun homeDevicesFactory(graph: AppGraph) = GraphFactory {

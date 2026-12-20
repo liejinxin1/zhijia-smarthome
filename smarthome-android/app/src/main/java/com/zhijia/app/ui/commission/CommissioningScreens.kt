@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,13 +50,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,6 +78,9 @@ import com.zhijia.app.data.provision.LocalOutcome
 import com.zhijia.app.data.provision.MockDevice
 import com.zhijia.app.ui.auth.InlineError
 import com.zhijia.app.ui.auth.LoadingButton
+import com.zhijia.app.ui.theme.ZhijiaButton
+import com.zhijia.app.ui.theme.ZhijiaOutlinedButton
+import com.zhijia.app.ui.theme.ZhijiaTextButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -229,7 +229,7 @@ fun AddDeviceScreen(
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     )
-                                    Button(
+                                    ZhijiaButton(
                                         onClick = { onMatterWithCode(matterCodeInput) },
                                         enabled = matterCodeInput.isNotBlank(),
                                     ) {
@@ -267,7 +267,7 @@ fun AddDeviceScreen(
                             }
 
                             // 子项 C: SoftAP 热点配网
-                            OutlinedButton(
+                            ZhijiaOutlinedButton(
                                 onClick = onSoftAp,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -342,7 +342,7 @@ private fun RadarDiscoveryCard(
                 }
 
                 if (!scanning && devices.isEmpty()) {
-                    TextButton(onClick = onRefreshScan) {
+                    ZhijiaTextButton(onClick = onRefreshScan) {
                         Text(stringResource(R.string.radar_rescan))
                     }
                 }
@@ -449,7 +449,7 @@ private fun DiscoveredDeviceRow(
                 }
             }
 
-            Button(
+            ZhijiaButton(
                 onClick = onClick,
                 shape = RoundedCornerShape(8.dp),
             ) {
@@ -654,7 +654,7 @@ fun ChannelScreen(
                             )
                         }
                         if (devices.size > 1) {
-                            TextButton(onClick = { showDeviceSelector = true }) {
+                            ZhijiaTextButton(onClick = { showDeviceSelector = true }) {
                                 Text(stringResource(R.string.switch_device))
                             }
                         }
@@ -741,7 +741,7 @@ fun ChannelScreen(
                 Text(stringResource(R.string.wifi_local_only), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             var devTestingExpanded by remember { mutableStateOf(false) }
-            TextButton(
+            ZhijiaTextButton(
                 onClick = { devTestingExpanded = !devTestingExpanded },
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
