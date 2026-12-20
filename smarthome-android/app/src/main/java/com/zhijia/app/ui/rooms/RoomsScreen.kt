@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
 data class RoomGroup(
@@ -38,7 +39,7 @@ fun RoomsScreen(
     ) {
         Text(
             text = stringResource(R.string.rooms_title),
-            style = MaterialTheme.typography.headlineMedium,
+            style = ZhijiaMainTabPageTitle,
             modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
         )
         if (groups.isEmpty()) {

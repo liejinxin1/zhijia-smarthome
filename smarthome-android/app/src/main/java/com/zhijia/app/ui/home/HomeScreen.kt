@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,10 +37,13 @@ import com.zhijia.app.data.mock.mockScenes
 import com.zhijia.app.data.model.Device
 import com.zhijia.app.data.model.DeviceKind
 import com.zhijia.app.di.GraphFactory
+import com.zhijia.app.ui.theme.CoShellHomeAddButtonVisualSize
 import com.zhijia.app.ui.theme.CoShellInk
 import com.zhijia.app.ui.theme.CoShellMint
 import com.zhijia.app.ui.theme.CoShellMintContainer
 import com.zhijia.app.ui.theme.CoShellOnMint
+import com.zhijia.app.ui.theme.CoShellCardIconGraphicSize
+import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
 import com.zhijia.app.ui.theme.ZhijiaTheme
 import kotlinx.coroutines.launch
 import androidx.compose.material3.SnackbarHostState
@@ -140,17 +144,24 @@ private fun HomeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(headerTitle, style = MaterialTheme.typography.headlineMedium)
+                Text(headerTitle, style = ZhijiaMainTabPageTitle)
                 IconButton(
                     onClick = onAddDevice,
-                    modifier = Modifier
-                        .background(CoShellInk, CircleShape),
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.add_device),
-                        tint = MaterialTheme.colorScheme.surface,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(CoShellHomeAddButtonVisualSize)
+                            .background(CoShellInk, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.add_device),
+                            modifier = Modifier.size(CoShellCardIconGraphicSize),
+                            tint = MaterialTheme.colorScheme.surface,
+                        )
+                    }
                 }
             }
         }

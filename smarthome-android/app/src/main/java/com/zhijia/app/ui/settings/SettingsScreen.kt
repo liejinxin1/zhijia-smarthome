@@ -26,6 +26,7 @@ import com.zhijia.app.BuildConfig
 import com.zhijia.app.R
 import com.zhijia.app.data.lab.BackendMode
 import com.zhijia.app.di.LocalAppGraph
+import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
 import com.zhijia.app.ui.theme.ZhijiaTheme
 import com.zhijia.app.ui.theme.ZhijiaButton
 
@@ -65,7 +66,11 @@ fun SettingsScreen(
         ) {
             Text(
                 text = stringResource(screenTitleRes),
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (screenTitleRes == R.string.tab_profile) {
+                    ZhijiaMainTabPageTitle
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
             )
             Text(
                 text = stringResource(screenSubtitleRes),
