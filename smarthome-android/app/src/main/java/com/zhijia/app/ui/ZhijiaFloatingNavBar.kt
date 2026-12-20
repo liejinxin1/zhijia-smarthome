@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.dp
 import com.zhijia.app.navigation.ZhijiaDestination
 import com.zhijia.app.ui.theme.CoShellWelcomeHero
 
-/** 设计 Navbar 358×56：圆角矩形条，非胶囊 */
+/** 设计 Navbar：圆角矩形条，非胶囊 */
 private val NavBarOuterCorner = 12.dp
 private val NavBarChipCorner = 8.dp
-private val NavBarBarHeight = 56.dp
-/** 条内留白：选中底嵌在深色条里，空隙计入 56dp 高度内 */
+private val NavBarBarHeight = 64.dp
+/** 条内留白：选中底嵌在深色条里，空隙计入条高内 */
 private val NavBarInset = 6.dp
 
 @Composable
