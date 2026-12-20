@@ -174,8 +174,8 @@ fun AddRoomBottomSheet(
             ) {
                 when (step) {
                     AddRoomStep.Name -> {
-                        // 标题底到输入框：标题约在 18+22dp，关闭行占位至 18+40dp，再补约 20dp ≈ 38dp 总间距
-                        Spacer(Modifier.height(20.dp))
+                        // 标题底(~40dp)到输入框：头区底(~48dp)差 8dp，再补 30dp ≈ 38dp（关闭顶 8dp 不影响可见圆 18dp）
+                        Spacer(Modifier.height(30.dp))
                         RoomNameInput(
                             value = roomName,
                             onValueChange = {
