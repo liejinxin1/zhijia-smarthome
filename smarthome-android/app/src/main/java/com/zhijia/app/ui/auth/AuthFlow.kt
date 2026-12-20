@@ -74,6 +74,7 @@ fun AuthFlow() {
                 } else {
                     null
                 },
+                onFlushPendingLabFields = debugBackend.flushPendingLabFieldChanges,
             )
         }
         composable("debug_lab") {

@@ -1,6 +1,7 @@
 package com.zhijia.app.ui.profile
 
 import androidx.compose.runtime.Composable
+import com.zhijia.app.ui.settings.DebugBackendFlushOnDispose
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ fun ProfileScreen(
 ) {
     val graph = LocalAppGraph.current
     var simulatedDevices by remember { mutableStateOf(graph.simulator.isEnabled()) }
+    DebugBackendFlushOnDispose(debugBackend)
     SettingsScreen(
         homeName = homeName,
         accountLabel = accountLabel,

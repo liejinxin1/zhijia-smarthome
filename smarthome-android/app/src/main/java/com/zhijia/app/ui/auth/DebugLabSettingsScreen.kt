@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
 import com.zhijia.app.di.LocalAppGraph
+import com.zhijia.app.ui.settings.DebugBackendFlushOnDispose
 import com.zhijia.app.ui.settings.DebugBackendPanel
 import com.zhijia.app.ui.settings.DebugBackendUiState
 import com.zhijia.app.ui.theme.ZhijiaButton
@@ -32,6 +33,7 @@ fun DebugLabSettingsScreen(
     onEnterDeviceProgram: (() -> Unit)? = null,
 ) {
     val graph = LocalAppGraph.current
+    DebugBackendFlushOnDispose(debugBackend)
     Scaffold(
         topBar = {
             TopAppBar(

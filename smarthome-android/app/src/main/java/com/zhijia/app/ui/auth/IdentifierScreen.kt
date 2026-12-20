@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.OtpChannel
 import com.zhijia.app.ui.settings.AuthLabHostStrip
+import com.zhijia.app.ui.settings.DebugBackendFlushOnDispose
 import com.zhijia.app.ui.theme.CoShellAuthPageBackground
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
@@ -46,8 +47,12 @@ fun IdentifierScreen(
     apiBasePreview: String = "",
     backendApplied: Boolean = false,
     onOpenFullDebug: (() -> Unit)? = null,
+    onFlushPendingLabFields: (() -> Unit)? = null,
 ) {
     val phone = channel == OtpChannel.SMS
+    if (showLabHostStrip && onFlushPendingLabFields != null) {
+        DebugBackendFlushOnDispose(onFlush = onFlushPendingLabFields)
+    }
     Scaffold(containerColor = CoShellAuthPageBackground) { padding ->
         Column(
             modifier = Modifier
