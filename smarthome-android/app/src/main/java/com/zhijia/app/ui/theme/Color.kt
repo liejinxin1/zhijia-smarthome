@@ -36,6 +36,12 @@ val CoShellOutline = Color(0xFFD9D9D9)
 /** 欢迎页顶部深色装饰区（登录流程截图取样近似，无照片时用纯色块代替） */
 val CoShellWelcomeHero = Color(0xFF1C1C1C)
 
+/** 登录流程输入框、分段切换底条：浅灰填充（截图 Email 框取样约 #F8F8F8） */
+val CoShellFieldFill = Color(0xFFF8F8F8)
+
+/** 登录 / 验证码 / 创建家庭页页面底（截图 SIGN IN 画板白底 #FFFFFF，不改全局灰底主题） */
+val CoShellAuthPageBackground = CoShellSurface
+
 // 深色模式：保留可读对比，主色仍偏薄荷绿
 val CoShellMintDark = Color(0xFF5AE8B5)
 val CoShellOnMintDark = Color(0xFF101010)

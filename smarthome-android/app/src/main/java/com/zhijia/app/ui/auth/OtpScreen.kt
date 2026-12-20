@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.CoShellAuthPageBackground
 import com.zhijia.app.ui.theme.ZhijiaTextButton
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
@@ -44,10 +45,11 @@ fun OtpScreen(
     showMockOtpHint: Boolean = false,
     showLabOtpHint: Boolean = false,
 ) {
-    Scaffold { padding ->
+    Scaffold(containerColor = CoShellAuthPageBackground) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .authFlowPageBackground()
                 .padding(padding)
                 .padding(horizontal = 24.dp),
         ) {
@@ -72,7 +74,7 @@ fun OtpScreen(
             AuthFilledTextField(
                 value = code,
                 onValueChange = onCode,
-                label = { Text(stringResource(R.string.otp_label)) },
+                placeholder = { Text(stringResource(R.string.otp_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             Spacer(modifier = Modifier.height(8.dp))

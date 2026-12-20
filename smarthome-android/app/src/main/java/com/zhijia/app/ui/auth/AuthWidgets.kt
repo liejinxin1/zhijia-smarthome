@@ -1,7 +1,10 @@
 package com.zhijia.app.ui.auth
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,39 +17,56 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.CoShellAuthPageBackground
+import com.zhijia.app.ui.theme.CoShellFieldFill
+import com.zhijia.app.ui.theme.CoShellInkMuted
+import com.zhijia.app.ui.theme.CoShellOnMint
 import com.zhijia.app.ui.theme.ZhijiaButton
 import com.zhijia.app.ui.theme.ZhijiaShapes
+import com.zhijia.app.ui.theme.CoShellMint
 
-/** CoShell 登录流程：浅灰底、无描边的圆角输入框（12dp，与主按钮一致）。 */
+/**
+ * 登录 / 验证码 / 创建家庭页专用白底，不修改 [MaterialTheme.colorScheme.background] 全局灰底。
+ */
+fun Modifier.authFlowPageBackground(): Modifier = background(CoShellAuthPageBackground)
+
+/**
+ * CoShell 登录流程输入框色：浅灰填充、无底部指示条（用 [TextField] 而非 [OutlinedTextField]）。
+ */
 val AuthFieldColors: TextFieldColors
     @Composable
     get() = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        focusedContainerColor = CoShellFieldFill,
+        unfocusedContainerColor = CoShellFieldFill,
+        disabledContainerColor = CoShellFieldFill.copy(alpha = 0.6f),
+        errorContainerColor = CoShellFieldFill,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
         disabledIndicatorColor = Color.Transparent,
-        errorIndicatorColor = MaterialTheme.colorScheme.error,
+        errorIndicatorColor = Color.Transparent,
         focusedTextColor = MaterialTheme.colorScheme.onSurface,
         unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedPlaceholderColor = CoShellInkMuted,
+        unfocusedPlaceholderColor = CoShellInkMuted,
+        cursorColor = MaterialTheme.colorScheme.primary,
+        errorCursorColor = MaterialTheme.colorScheme.error,
+        focusedSupportingTextColor = CoShellInkMuted,
+        unfocusedSupportingTextColor = CoShellInkMuted,
     )
 
 /**
@@ -93,30 +113,101 @@ fun AuthFlowTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * 手机号 / 邮箱分段切换：一条浅灰圆角底，左右等宽；选中侧薄荷绿底 + 深色字，未选半透明 + 灰字。
+ * 仅改视觉，[onPhoneSelected] / [onEmailSelected] 仍对应原来的 channel 切换。
+ */
+@Composable
+fun AuthChannelSegment(
+    phoneSelected: Boolean,
+    onPhoneSelected: () -> Unit,
+    onEmailSelected: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val segmentShape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ZhijiaShapes.small)
+            .background(CoShellFieldFill)
+            .padding(4.dp),
+    ) {
+        AuthSegmentHalf(
+            text = stringResource(R.string.channel_phone),
+            selected = phoneSelected,
+            onClick = onPhoneSelected,
+            shape = segmentShape,
+            modifier = Modifier.weight(1f),
+        )
+        AuthSegmentHalf(
+            text = stringResource(R.string.channel_email),
+            selected = !phoneSelected,
+            onClick = onEmailSelected,
+            shape = segmentShape,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun AuthSegmentHalf(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                when {
+                    selected -> CoShellMint
+                    else -> Color.White.copy(alpha = 0.45f)
+                },
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) CoShellOnMint else CoShellInkMuted,
+        )
+    }
+}
+
+/**
+ * 设计稿式输入框：仅框内占位符、无浮动标签、无描边；字数等说明走 [supportingText] 显示在框下方。
+ */
 @Composable
 fun AuthFilledTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    label: @Composable (() -> Unit)? = null,
     placeholder: @Composable (() -> Unit)? = null,
     supportingText: @Composable (() -> Unit)? = null,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     enabled: Boolean = true,
+    isError: Boolean = false,
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
-        label = label,
         placeholder = placeholder,
         supportingText = supportingText,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
         enabled = enabled,
+        isError = isError,
         shape = ZhijiaShapes.small,
         colors = AuthFieldColors,
+        // 不传 label，只占位符在框内，避免浮动标签
     )
 }
 

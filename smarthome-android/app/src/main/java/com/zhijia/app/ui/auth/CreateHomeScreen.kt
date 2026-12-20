@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
+import com.zhijia.app.ui.theme.CoShellAuthPageBackground
 import com.zhijia.app.ui.theme.ZhijiaTextButton
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
@@ -31,10 +32,11 @@ fun CreateHomeScreen(
     onCreate: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Scaffold { padding ->
+    Scaffold(containerColor = CoShellAuthPageBackground) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .authFlowPageBackground()
                 .padding(padding)
                 .padding(horizontal = 24.dp),
         ) {
@@ -58,7 +60,7 @@ fun CreateHomeScreen(
             AuthFilledTextField(
                 value = name,
                 onValueChange = onName,
-                label = { Text(stringResource(R.string.create_home_label)) },
+                placeholder = { Text(stringResource(R.string.create_home_label)) },
                 supportingText = { Text(stringResource(R.string.create_home_count, name.length)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             )

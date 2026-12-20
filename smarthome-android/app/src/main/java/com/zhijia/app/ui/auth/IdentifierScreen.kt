@@ -1,6 +1,5 @@
 package com.zhijia.app.ui.auth
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.zhijia.app.R
 import com.zhijia.app.data.api.model.OtpChannel
 import com.zhijia.app.ui.settings.AuthLabHostStrip
+import com.zhijia.app.ui.theme.CoShellAuthPageBackground
 import com.zhijia.app.ui.theme.ZhijiaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,10 +48,11 @@ fun IdentifierScreen(
     onOpenFullDebug: (() -> Unit)? = null,
 ) {
     val phone = channel == OtpChannel.SMS
-    Scaffold { padding ->
+    Scaffold(containerColor = CoShellAuthPageBackground) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .authFlowPageBackground()
                 .padding(padding)
                 .padding(horizontal = 24.dp),
         ) {
@@ -77,35 +76,15 @@ fun IdentifierScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = phone,
-                    onClick = { onChannel(OtpChannel.SMS) },
-                    label = { Text(stringResource(R.string.channel_phone)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                )
-                FilterChip(
-                    selected = !phone,
-                    onClick = { onChannel(OtpChannel.EMAIL) },
-                    label = { Text(stringResource(R.string.channel_email)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                )
-            }
+            AuthChannelSegment(
+                phoneSelected = phone,
+                onPhoneSelected = { onChannel(OtpChannel.SMS) },
+                onEmailSelected = { onChannel(OtpChannel.EMAIL) },
+            )
             Spacer(modifier = Modifier.height(16.dp))
             AuthFilledTextField(
                 value = destination,
                 onValueChange = onDestination,
-                label = {
-                    Text(
-                        stringResource(
-                            if (phone) R.string.identifier_phone_label else R.string.identifier_email_label,
-                        ),
-                    )
-                },
                 placeholder = {
                     Text(
                         stringResource(
