@@ -9,7 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import com.zhijia.app.navigation.ZhijiaDestination
 import com.zhijia.app.ui.theme.CoShellWelcomeHero
 
+/** 设计 Navbar 358×56：圆角矩形条，非胶囊 */
+private val NavBarOuterCorner = 12.dp
+private val NavBarChipCorner = 8.dp
+private val NavBarBarHeight = 56.dp
+
 @Composable
 fun ZhijiaFloatingNavBar(
     currentRoute: String?,
@@ -43,9 +50,10 @@ fun ZhijiaFloatingNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .height(NavBarBarHeight)
+                .clip(RoundedCornerShape(NavBarOuterCorner))
                 .background(CoShellWelcomeHero)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -75,11 +83,11 @@ private fun FloatingNavItem(
     // 固定等分宽度：选中底铺满本格，内容格内居中；不做整条宽度动画
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(NavBarChipCorner))
             .background(chipColor)
             .clickable(onClick = onClick)
-            .semantics { role = Role.Tab }
-            .padding(vertical = 10.dp),
+            .semantics { role = Role.Tab },
         contentAlignment = Alignment.Center,
     ) {
         Row(
