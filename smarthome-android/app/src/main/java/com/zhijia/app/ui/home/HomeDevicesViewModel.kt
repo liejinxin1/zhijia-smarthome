@@ -137,8 +137,8 @@ class HomeDevicesViewModel(
     }
 
     /**
-     * 执行场景里保存的开关动作：与首页设备开关相同，逐台 MQTT 下发。
-     * @param onComplete 返回未能执行的设备展示名列表（空表示全部尝试成功）。
+     * 执行场景里保存的开关动作：按设备控制页同类指令逐台 MQTT 下发（不单认首页灯的 canTogglePower）。
+     * @param onComplete 返回未能执行的设备说明列表（空表示全部尝试成功）。
      */
     fun executeSceneActions(
         deviceActions: Map<String, Boolean>,
@@ -150,6 +150,7 @@ class HomeDevicesViewModel(
                 onComplete(listOf("当前未进入家庭"))
                 return@launch
             }
+            mqttRevision
             val failed = mutableListOf<String>()
             for ((deviceId, wantOn) in deviceActions) {
                 val device = devices.find { it.id == deviceId }
@@ -158,19 +159,26 @@ class HomeDevicesViewModel(
                     continue
                 }
                 val label = title(device)
-                if (!canTogglePower(device)) {
+                if (!deviceOnline(device)) {
                     failed.add(label)
                     continue
                 }
-                val action = if (wantOn) "on" else "off"
-                // publishCommand 在 MQTT 未连接或发布异常时返回 false，需计入失败列表
-                val published = mqttHub.publishCommand(
-                    homeId,
-                    device.id,
-                    mapOf("action" to action),
-                )
-                if (!published) {
-                    failed.add(label)
+                val live = mqttHub.liveState(device.id)?.fields.orEmpty()
+                when (
+                    val plan = SceneExecutionPlanner.plan(
+                        device = device,
+                        wantPowerOn = wantOn,
+                        liveFields = live,
+                        displayName = label,
+                    )
+                ) {
+                    is SceneCommandPlan.Unsupported -> failed.add(plan.reason)
+                    is SceneCommandPlan.Command -> {
+                        val published = mqttHub.publishCommand(homeId, device.id, plan.payload)
+                        if (!published) {
+                            failed.add(label)
+                        }
+                    }
                 }
             }
             onComplete(failed)
