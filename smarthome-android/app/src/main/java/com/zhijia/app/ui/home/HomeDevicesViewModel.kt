@@ -163,7 +163,15 @@ class HomeDevicesViewModel(
                     continue
                 }
                 val action = if (wantOn) "on" else "off"
-                mqttHub.publishCommand(homeId, device.id, mapOf("action" to action))
+                // publishCommand 在 MQTT 未连接或发布异常时返回 false，需计入失败列表
+                val published = mqttHub.publishCommand(
+                    homeId,
+                    device.id,
+                    mapOf("action" to action),
+                )
+                if (!published) {
+                    failed.add(label)
+                }
             }
             onComplete(failed)
         }
