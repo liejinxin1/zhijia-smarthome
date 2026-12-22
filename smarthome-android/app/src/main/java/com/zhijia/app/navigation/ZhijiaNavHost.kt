@@ -161,10 +161,9 @@ fun ZhijiaNavHost(
                 AddDeviceBottomSheet(
                     viewModel = commissioningViewModel,
                     availableRooms = commissionRoomChoices,
-                    onNavigateBleCloudProvision = { address, name, typeWire ->
-                        navController.navigate(
-                            "ble_cloud_provision/${Uri.encode(address)}/${Uri.encode(name)}/${typeWire}",
-                        )
+                    onOpenDevice = { deviceId ->
+                        showAddDeviceSheet = false
+                        navController.navigate("device/$deviceId")
                     },
                     onFinished = { devicesViewModel.refresh() },
                     onDismiss = { showAddDeviceSheet = false },

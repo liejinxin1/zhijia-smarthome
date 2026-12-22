@@ -57,6 +57,11 @@ import com.zhijia.app.data.deviceprogram.bleDirectTypeWire
 import com.zhijia.app.data.deviceprogram.isBleDirectDevice
 import com.zhijia.app.data.provision.CommissionChannel
 import com.zhijia.app.data.provision.MockDevice
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zhijia.app.di.GraphFactory
+import com.zhijia.app.di.LocalAppGraph
+import com.zhijia.app.ui.ble.BleCloudProvisionContent
+import com.zhijia.app.ui.ble.BleCloudProvisionViewModel
 import com.zhijia.app.ui.theme.CoShellInk
 import com.zhijia.app.ui.theme.CoShellMint
 import com.zhijia.app.ui.theme.ZhijiaButton
@@ -68,6 +73,8 @@ import com.zhijia.app.ui.theme.ZhijiaButton
 private enum class AddDeviceSheetStep {
     Entry,
     Channel,
+    /** 蓝牙「智家设备」连云绑定：不走名称/房间步，成功后仍可「打开设备」。 */
+    BleCloudBind,
     Commissioning,
     IdentifyDevice,
     SelectLocation,
@@ -93,12 +100,17 @@ private val SheetStepTitleStyle
 fun AddDeviceBottomSheet(
     viewModel: CommissioningViewModel,
     availableRooms: List<String>,
-    onNavigateBleCloudProvision: (address: String, name: String, typeWire: String) -> Unit,
+    onOpenDevice: (deviceId: String) -> Unit,
     onFinished: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sheetStep by remember { mutableStateOf(AddDeviceSheetStep.Entry) }
+    var bleBindAddress by remember { mutableStateOf<String?>(null) }
+    var bleBindName by remember { mutableStateOf("") }
+    var bleBindTypeWire by remember { mutableStateOf("_") }
+    // 弹层内唯一纵向滚动：子内容不再各自 verticalScroll
+    val sheetScrollState = rememberScrollState()
 
     LaunchedEffect(viewModel.stage) {
         when (viewModel.stage) {
@@ -128,8 +140,10 @@ fun AddDeviceBottomSheet(
     fun handleDeviceClick(device: MockDevice) {
         if (device.isBleDirectDevice()) {
             val address = ZhijiaBleProtocol.addressFromBleDirectId(device.id) ?: return
-            onNavigateBleCloudProvision(address, device.name, device.bleDirectTypeWire())
-            onDismiss()
+            bleBindAddress = address
+            bleBindName = device.name
+            bleBindTypeWire = device.bleDirectTypeWire()
+            sheetStep = AddDeviceSheetStep.BleCloudBind
             return
         }
         openChannel(device.channel, device)
@@ -196,6 +210,7 @@ fun AddDeviceBottomSheet(
                 )
                 val headerTitle = when (sheetStep) {
                     AddDeviceSheetStep.Entry -> stringResource(R.string.add_device_title)
+                    AddDeviceSheetStep.BleCloudBind -> stringResource(R.string.ble_cloud_bind_title)
                     AddDeviceSheetStep.Channel -> channelTitle
                     AddDeviceSheetStep.Commissioning -> when (viewModel.stage) {
                         CommissionStage.Owned -> stringResource(R.string.owned_title)
@@ -227,7 +242,7 @@ fun AddDeviceBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(sheetScrollState)
                     .padding(horizontal = SheetHorizontalPadding),
             ) {
                 when (sheetStep) {
@@ -262,7 +277,43 @@ fun AddDeviceBottomSheet(
                                 sheetStep = AddDeviceSheetStep.Channel
                             },
                             showEntryHeader = true,
+                            scrollContent = false,
                         )
+                    }
+                    AddDeviceSheetStep.BleCloudBind -> {
+                        val address = bleBindAddress
+                        if (address != null) {
+                            Spacer(Modifier.height(20.dp))
+                            val graph = LocalAppGraph.current
+                            val bleVm: BleCloudProvisionViewModel = viewModel(
+                                key = "$address/$bleBindName/$bleBindTypeWire",
+                                factory = GraphFactory {
+                                    BleCloudProvisionViewModel(
+                                        com.zhijia.app.data.ble.BleCloudProvisionRepository(
+                                            graph.session,
+                                            graph::deviceProgramCloudProvisioner,
+                                        ),
+                                        graph.messages,
+                                        address,
+                                        bleBindName,
+                                        bleBindTypeWire,
+                                    )
+                                },
+                            )
+                            BleCloudProvisionContent(
+                                viewModel = bleVm,
+                                onOpenDevice = { deviceId ->
+                                    onFinished()
+                                    onOpenDevice(deviceId)
+                                    viewModel.stopBleDirectScan()
+                                    viewModel.resetToForm()
+                                    onDismiss()
+                                },
+                                onBack = { sheetStep = AddDeviceSheetStep.Entry },
+                                useSheetButtons = true,
+                            )
+                            Spacer(Modifier.height(24.dp))
+                        }
                     }
                     AddDeviceSheetStep.Channel -> {
                         Spacer(Modifier.height(20.dp))
@@ -291,6 +342,7 @@ fun AddDeviceBottomSheet(
                                 handleDeviceClick(device)
                             },
                             useSheetTextFields = true,
+                            scrollContent = false,
                         )
                         Column(
                             modifier = Modifier.fillMaxWidth(),

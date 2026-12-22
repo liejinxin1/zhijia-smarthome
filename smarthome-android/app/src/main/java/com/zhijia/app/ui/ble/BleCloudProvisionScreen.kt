@@ -14,12 +14,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhijia.app.R
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import com.zhijia.app.ui.auth.InlineError
+import com.zhijia.app.ui.theme.CoShellInk
+import com.zhijia.app.ui.theme.CoShellMint
 import com.zhijia.app.ui.theme.ZhijiaButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,32 +53,79 @@ fun BleCloudProvisionScreen(
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.ble_cloud_bind_title)) }) },
     ) { padding ->
-        Column(
+        BleCloudProvisionContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.ble_cloud_bind_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (viewModel.loading) {
-                CircularProgressIndicator()
-                Text(viewModel.phaseText)
-            }
-            viewModel.error?.let { InlineError(it) }
-            viewModel.boundDeviceId?.let { deviceId ->
+            viewModel = viewModel,
+            onOpenDevice = onOpenDevice,
+            onBack = onBack,
+            useSheetButtons = false,
+        )
+    }
+}
+
+/**
+ * 蓝牙连云绑定 UI（进度、错误、成功后打开设备）。
+ * 添加设备弹层与整页路由共用；逻辑仍在 [BleCloudProvisionViewModel]。
+ */
+@Composable
+fun BleCloudProvisionContent(
+    viewModel: BleCloudProvisionViewModel,
+    onOpenDevice: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    useSheetButtons: Boolean = true,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(viewModel.deviceName, style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.ble_cloud_bind_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (viewModel.loading) {
+            CircularProgressIndicator()
+            Text(viewModel.phaseText)
+        }
+        viewModel.error?.let { InlineError(it) }
+        val sheetButtonShape = RoundedCornerShape(8.dp)
+        val sheetButtonColors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = CoShellMint,
+            contentColor = CoShellInk,
+        )
+        viewModel.boundDeviceId?.let { deviceId ->
+            val openModifier = Modifier.fillMaxWidth()
+            if (useSheetButtons) {
                 ZhijiaButton(
                     onClick = { onOpenDevice(deviceId) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = openModifier.height(44.dp),
+                    shape = sheetButtonShape,
+                    colors = sheetButtonColors,
                 ) {
                     Text(stringResource(R.string.ble_cloud_open_device))
                 }
+            } else {
+                ZhijiaButton(onClick = { onOpenDevice(deviceId) }, modifier = openModifier) {
+                    Text(stringResource(R.string.ble_cloud_open_device))
+                }
             }
-            ZhijiaButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        }
+        val backModifier = Modifier.fillMaxWidth()
+        if (useSheetButtons) {
+            ZhijiaButton(
+                onClick = onBack,
+                modifier = backModifier.height(44.dp),
+                shape = sheetButtonShape,
+                colors = sheetButtonColors,
+            ) {
+                Text(stringResource(R.string.back))
+            }
+        } else {
+            ZhijiaButton(onClick = onBack, modifier = backModifier) {
                 Text(stringResource(R.string.back))
             }
         }

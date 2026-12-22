@@ -161,13 +161,20 @@ fun AddDeviceEntryContent(
     onSoftAp: () -> Unit,
     showEntryHeader: Boolean = false,
     onBle: (() -> Unit)? = null,
+    /** 为 false 时由外层弹层统一滚动，避免嵌套 verticalScroll 导致无限高度崩溃。 */
+    scrollContent: Boolean = true,
 ) {
     var matterCodeInput by remember { mutableStateOf("") }
     var moreMethodsExpanded by remember { mutableStateOf(false) }
+    val scrollModifier = if (scrollContent) {
+        Modifier.verticalScroll(rememberScrollState())
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
+            .then(scrollModifier)
             .padding(horizontal = if (showEntryHeader) 0.dp else 16.dp, vertical = if (showEntryHeader) 0.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -703,10 +710,16 @@ fun ChannelFormContent(
     onStart: () -> Unit,
     onBleDirectConnect: (MockDevice) -> Unit,
     useSheetTextFields: Boolean = true,
+    scrollContent: Boolean = true,
 ) {
+        val scrollModifier = if (scrollContent) {
+            Modifier.verticalScroll(rememberScrollState())
+        } else {
+            Modifier
+        }
         Column(
             modifier = modifier
-                .verticalScroll(rememberScrollState())
+                .then(scrollModifier)
                 .padding(horizontal = if (useSheetTextFields) 0.dp else 16.dp, vertical = if (useSheetTextFields) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
