@@ -266,6 +266,14 @@
     <string name="quick_select_room">常用房间</string>
     <string name="name_local_only">名称和房间只保存在本机，合同里没有这两个上报字段。</string>
     <string name="finish_add">完成</string>
+    <string name="add_device_step_location">选择位置</string>
+    <string name="add_device_step_name">设备名称</string>
+    <string name="add_device_room_placeholder">房间名称（可选）</string>
+    <string name="add_device_name_placeholder">给设备起个名字</string>
+    <string name="add_device_success_title">设备已添加</string>
+    <string name="add_device_success_detail">「%1$s」%2$s</string>
+    <string name="add_device_success_room_part">到「%1$s」</string>
+    <string name="add_device_no_rooms_hint">还没有房间，可直接填写名称；也可在下方输入新房间名。</string>
     <string name="claim_token_label">转移令牌</string>
     <string name="claim_action">认领到这个家</string>
     <string name="device_detail_title">设备</string>
