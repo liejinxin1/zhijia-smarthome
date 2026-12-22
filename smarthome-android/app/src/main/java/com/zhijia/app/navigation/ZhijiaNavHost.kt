@@ -28,6 +28,7 @@ import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.api.model.OtpPurpose
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.zhijia.app.di.AppGraph
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
@@ -39,7 +40,9 @@ import com.zhijia.app.ui.commission.CommissioningViewModel
 import com.zhijia.app.ui.commission.DeviceDetailScreen
 import com.zhijia.app.ui.commission.DeviceDetailViewModel
 import com.zhijia.app.ui.home.HomeDevicesViewModel
+import com.zhijia.app.ui.home.HomeScenesViewModel
 import com.zhijia.app.ui.home.HomeScreen
+import com.zhijia.app.ui.scene.AddSceneBottomSheet
 import com.zhijia.app.ui.profile.ProfileScreen
 import com.zhijia.app.ui.rooms.AddRoomBottomSheet
 import com.zhijia.app.ui.rooms.RoomDetailScreen
@@ -101,7 +104,20 @@ fun ZhijiaNavHost(
                 factory = roomsViewModelFactory(graph),
             )
             LaunchedEffect(Unit) { roomsViewModel.reload() }
+            val homeScenesViewModel: HomeScenesViewModel = viewModel(
+                key = "home_scenes",
+                factory = homeScenesFactory(graph),
+            )
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    homeScenesViewModel.reload()
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
             var showAddDeviceSheet by remember { mutableStateOf(false) }
+            var showAddSceneSheet by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            val sceneExecuteFailedTemplate = stringResource(R.string.scene_execute_failed)
             var blePermissionsReady by remember { mutableStateOf(false) }
             LaunchedEffect(showAddDeviceSheet) {
                 if (!showAddDeviceSheet) return@LaunchedEffect
@@ -154,9 +170,33 @@ fun ZhijiaNavHost(
                 mqttAlert = mqttAlert,
                 labMode = graph.usesLocalFakeCloud,
                 onAddDevice = { showAddDeviceSheet = true },
+                sceneItems = homeScenesViewModel.uiItems(),
+                onAddScene = { showAddSceneSheet = true },
+                onActivateScene = { record ->
+                    devicesViewModel.executeSceneActions(record.deviceActions) { failed ->
+                        scope.launch {
+                            if (failed.isNotEmpty()) {
+                                snackbarHostState.showSnackbar(
+                                    sceneExecuteFailedTemplate.format(failed.joinToString("、")),
+                                )
+                            }
+                        }
+                    }
+                },
                 onOpenDevice = { navController.navigate("device/$it") },
                 snackbarHostState = snackbarHostState,
             )
+            if (showAddSceneSheet) {
+                AddSceneBottomSheet(
+                    devices = devicesViewModel.devices,
+                    deviceTitle = devicesViewModel::title,
+                    deviceRoom = devicesViewModel::room,
+                    roomFilterNames = commissionRoomChoices,
+                    devicePowerOn = devicesViewModel::powerOn,
+                    onSave = homeScenesViewModel::addScene,
+                    onDismiss = { showAddSceneSheet = false },
+                )
+            }
             if (showAddDeviceSheet) {
                 AddDeviceBottomSheet(
                     viewModel = commissioningViewModel,
@@ -482,6 +522,13 @@ fun ZhijiaNavHost(
             )
         }
     }
+}
+
+private fun homeScenesFactory(graph: AppGraph) = GraphFactory {
+    HomeScenesViewModel(
+        session = graph.session,
+        sceneStore = graph.homeSceneStore,
+    )
 }
 
 private fun roomsViewModelFactory(graph: AppGraph) = GraphFactory {

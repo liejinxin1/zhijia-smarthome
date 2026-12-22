@@ -136,6 +136,39 @@ class HomeDevicesViewModel(
         }
     }
 
+    /**
+     * 执行场景里保存的开关动作：与首页设备开关相同，逐台 MQTT 下发。
+     * @param onComplete 返回未能执行的设备展示名列表（空表示全部尝试成功）。
+     */
+    fun executeSceneActions(
+        deviceActions: Map<String, Boolean>,
+        onComplete: (failedDeviceNames: List<String>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val homeId = session.currentHomeId()
+            if (homeId == null) {
+                onComplete(listOf("当前未进入家庭"))
+                return@launch
+            }
+            val failed = mutableListOf<String>()
+            for ((deviceId, wantOn) in deviceActions) {
+                val device = devices.find { it.id == deviceId }
+                if (device == null) {
+                    failed.add(deviceId)
+                    continue
+                }
+                val label = title(device)
+                if (!canTogglePower(device)) {
+                    failed.add(label)
+                    continue
+                }
+                val action = if (wantOn) "on" else "off"
+                mqttHub.publishCommand(homeId, device.id, mapOf("action" to action))
+            }
+            onComplete(failed)
+        }
+    }
+
     private fun isLightKind(device: CloudDevice): Boolean {
         val id = device.id.lowercase()
         if (id.startsWith("light-")) return true
