@@ -84,6 +84,8 @@ data class CloudDevice(
     @SerializedName("cloud_dependent") val cloudDependent: Boolean = false,
     @SerializedName("model") val model: String? = null,
     @SerializedName("manufacturer") val manufacturer: String? = null,
+    /** 列表接口返回的云端能力/状态快照（与详情 capabilities 同源字段）。 */
+    @SerializedName("capabilities") val capabilities: Map<String, Any?>? = null,
 )
 
 data class CommissionedResponse(

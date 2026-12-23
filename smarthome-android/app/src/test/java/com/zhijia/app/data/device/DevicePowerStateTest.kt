@@ -46,4 +46,43 @@ class DevicePowerStateTest {
         )
         assertFalse(DevicePowerState.powerOn(acDevice, merged))
     }
+
+    @Test
+    fun ac_listCapabilitiesWhenNoMqttNoShadow() {
+        val device = acDevice.copy(
+            capabilities = mapOf("power" to true, "on" to false, "target_temp" to 26),
+        )
+        val merged = DevicePowerState.mergeLiveFields(
+            cloudCapabilities = device.capabilities,
+            shadow = null,
+            mqttFields = null,
+        )
+        assertTrue(DevicePowerState.powerOn(device, merged))
+    }
+
+    @Test
+    fun listCapabilitiesOverwriteStaleShadow_beforeMqtt() {
+        val device = acDevice.copy(
+            capabilities = mapOf("power" to true),
+        )
+        val merged = DevicePowerState.mergeLiveFields(
+            cloudCapabilities = device.capabilities,
+            shadow = mapOf("power" to false),
+            mqttFields = null,
+        )
+        assertTrue(DevicePowerState.powerOn(device, merged))
+    }
+
+    @Test
+    fun mqttOverwritesListCapabilities() {
+        val device = acDevice.copy(
+            capabilities = mapOf("power" to true),
+        )
+        val merged = DevicePowerState.mergeLiveFields(
+            cloudCapabilities = device.capabilities,
+            shadow = null,
+            mqttFields = mapOf("power" to false, "on" to false),
+        )
+        assertFalse(DevicePowerState.powerOn(device, merged))
+    }
 }

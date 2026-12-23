@@ -122,6 +122,7 @@ class HomeDevicesViewModel(
     fun powerOn(device: CloudDevice): Boolean {
         mqttRevision
         val merged = DevicePowerState.mergeLiveFields(
+            cloudCapabilities = device.capabilities,
             shadow = presentation.shadow(device.id),
             mqttFields = mqttHub.liveState(device.id)?.fields,
         )

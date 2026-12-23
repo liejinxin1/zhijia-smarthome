@@ -3,16 +3,22 @@ package com.zhijia.app.data.device
 import com.zhijia.app.data.api.model.CloudDevice
 
 /**
- * 与详情页 [com.zhijia.app.ui.commission.DeviceDetailViewModel.liveValues] 相同的字段合并顺序：
- * 本地探测影子在先，MQTT 实时字段覆盖在后。
+ * 首页列表与详情页共用的开关状态字段合并。
+ *
+ * 顺序（后写覆盖前写）：
+ * 1. 详情探测写入的本地影子（可能早于本次列表刷新）；
+ * 2. 列表/详情接口的 capabilities（云端快照，列表每次 refresh 更新）；
+ * 3. MQTT 实时字段（设备 retain state，有则视为最新）。
  */
 object DevicePowerState {
     fun mergeLiveFields(
-        shadow: Map<String, Any?>?,
-        mqttFields: Map<String, Any?>?,
+        cloudCapabilities: Map<String, Any?>? = null,
+        shadow: Map<String, Any?>? = null,
+        mqttFields: Map<String, Any?>? = null,
     ): Map<String, Any?> {
         val merged = mutableMapOf<String, Any?>()
         shadow?.let { merged.putAll(it) }
+        cloudCapabilities?.let { merged.putAll(it) }
         mqttFields?.let { merged.putAll(it) }
         merged["target_temp"]?.let { merged["target_temperature"] = it }
         merged["target_temperature"]?.let { merged["target_temp"] = it }

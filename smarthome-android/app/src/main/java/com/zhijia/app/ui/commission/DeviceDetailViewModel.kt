@@ -61,16 +61,12 @@ class DeviceDetailViewModel(
      * 设备当前合并属性（能力影子 + 实时 MQTT 状态）
      */
     val liveValues: Map<String, Any?>
-        get() {
-            val merged = mutableMapOf<String, Any?>()
-            detail?.capabilities?.let { merged.putAll(it) }
-            val mqttMerged = DevicePowerState.mergeLiveFields(
+        get() =
+            DevicePowerState.mergeLiveFields(
+                cloudCapabilities = detail?.capabilities,
                 shadow = presentation.shadow(deviceId),
                 mqttFields = mqttHub.liveState(deviceId)?.fields,
             )
-            merged.putAll(mqttMerged)
-            return merged
-        }
 
     /**
      * 通用物模型属性下发方法（支持开关、无级滑块、模式枚举等）
