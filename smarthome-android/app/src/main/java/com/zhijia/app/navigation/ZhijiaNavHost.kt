@@ -548,6 +548,7 @@ private fun homeDevicesFactory(graph: AppGraph) = GraphFactory {
         ),
         session = graph.session,
         mqttHub = graph.mqttHub,
+        presentation = graph.presentation,
         labMode = { graph.usesLocalFakeCloud },
         deviceCache = graph.deviceCacheStore,
     )

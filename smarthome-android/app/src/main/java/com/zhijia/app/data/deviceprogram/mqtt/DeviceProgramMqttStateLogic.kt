@@ -6,6 +6,23 @@ import com.zhijia.app.data.deviceprogram.DeviceProgramState
 import com.zhijia.app.data.deviceprogram.DeviceProgramType
 
 object DeviceProgramMqttStateLogic {
+    /**
+     * Gson 解析 JSON 数字常为 Double；toString 可能是 "22.0"，不能直接 toIntOrNull。
+     */
+    internal fun mqttNumberToInt(raw: Any?): Int? {
+        when (raw) {
+            null -> return null
+            is Int -> return raw
+            is Number -> return raw.toInt()
+            is Boolean -> return null
+            else -> {
+                val text = raw.toString().trim()
+                text.toIntOrNull()?.let { return it }
+                return text.toDoubleOrNull()?.toInt()
+            }
+        }
+    }
+
     fun initialFields(type: DeviceProgramType): MutableMap<String, Any?> {
         val state = DeviceProgramCodec.initialState(type)
         return fieldsFromState(state, type)
@@ -27,11 +44,11 @@ object DeviceProgramMqttStateLogic {
                 }
                 "off" -> fields["on"] = false
                 "set_brightness" -> {
-                    fields["brightness"] = cmd["brightness"]?.toString()?.toIntOrNull()?.coerceIn(1, 100) ?: 50
+                    fields["brightness"] = mqttNumberToInt(cmd["brightness"])?.coerceIn(1, 100) ?: 50
                     fields["on"] = true
                 }
                 "set_color_temp" -> {
-                    fields["color_temp"] = cmd["color_temp"]?.toString()?.toIntOrNull()?.coerceIn(2700, 6500) ?: 4000
+                    fields["color_temp"] = mqttNumberToInt(cmd["color_temp"])?.coerceIn(2700, 6500) ?: 4000
                     fields["on"] = true
                 }
                 else -> cmd["on"]?.let { fields["on"] = it == true || it.toString() == "true" }
@@ -45,16 +62,16 @@ object DeviceProgramMqttStateLogic {
                 "on" -> fields["light_on"] = true
                 "off" -> fields["light_on"] = false
                 "set_brightness" -> {
-                    fields["brightness"] = cmd["brightness"]?.toString()?.toIntOrNull()?.coerceIn(1, 100) ?: 70
+                    fields["brightness"] = mqttNumberToInt(cmd["brightness"])?.coerceIn(1, 100) ?: 70
                     fields["light_on"] = true
                 }
                 "set_color_temp" -> {
-                    fields["color_temp"] = cmd["color_temp"]?.toString()?.toIntOrNull()?.coerceIn(2700, 6500) ?: 4000
+                    fields["color_temp"] = mqttNumberToInt(cmd["color_temp"])?.coerceIn(2700, 6500) ?: 4000
                     fields["light_on"] = true
                 }
                 "set_fan" -> {
                     fields["fan_on"] = cmd["fan_on"] == true || cmd["fan_on"].toString() == "true"
-                    cmd["speed"]?.toString()?.toIntOrNull()?.let { fields["speed"] = it.coerceIn(0, 100) }
+                    mqttNumberToInt(cmd["speed"])?.let { fields["speed"] = it.coerceIn(0, 100) }
                 }
                 else -> Unit
             }
@@ -62,8 +79,8 @@ object DeviceProgramMqttStateLogic {
                 "on" -> fields["power"] = true
                 "off" -> fields["power"] = false
                 "set_target_temp" -> {
-                    val t = cmd["target_temp"]?.toString()?.toIntOrNull()
-                        ?: cmd["target_temperature"]?.toString()?.toIntOrNull()
+                    val t = mqttNumberToInt(cmd["target_temp"])
+                        ?: mqttNumberToInt(cmd["target_temperature"])
                     t?.let {
                         fields["target_temp"] = it
                         fields["target_temperature"] = it
@@ -73,7 +90,7 @@ object DeviceProgramMqttStateLogic {
                 "set_mode" -> cmd["mode"]?.toString()?.let { fields["mode"] = it }
                 "set_fan_speed" -> cmd["fan_speed"]?.toString()?.let { fields["fan_speed"] = it }
                 "set_property" -> when (cmd["property"]?.toString()) {
-                    "target_temperature", "target_temp" -> cmd["value"]?.toString()?.toIntOrNull()?.let {
+                    "target_temperature", "target_temp" -> mqttNumberToInt(cmd["value"])?.let {
                         fields["target_temp"] = it
                         fields["target_temperature"] = it
                         fields["power"] = true
@@ -92,21 +109,21 @@ object DeviceProgramMqttStateLogic {
         when (type) {
             DeviceProgramType.Light -> DeviceProgramState.Light(
                 on = fields["on"] == true,
-                brightness = fields["brightness"]?.toString()?.toIntOrNull() ?: 70,
-                colorTemp = fields["color_temp"]?.toString()?.toIntOrNull() ?: 4000,
+                brightness = mqttNumberToInt(fields["brightness"]) ?: 70,
+                colorTemp = mqttNumberToInt(fields["color_temp"]) ?: 4000,
             )
             DeviceProgramType.Lock -> DeviceProgramState.Lock(locked = fields["locked"] != false)
             DeviceProgramType.FanLight -> DeviceProgramState.FanLight(
                 fanOn = fields["fan_on"] == true,
                 lightOn = fields["light_on"] == true,
-                speed = fields["speed"]?.toString()?.toIntOrNull() ?: 0,
-                brightness = fields["brightness"]?.toString()?.toIntOrNull() ?: 70,
-                colorTemp = fields["color_temp"]?.toString()?.toIntOrNull() ?: 4000,
+                speed = mqttNumberToInt(fields["speed"]) ?: 0,
+                brightness = mqttNumberToInt(fields["brightness"]) ?: 70,
+                colorTemp = mqttNumberToInt(fields["color_temp"]) ?: 4000,
             )
             DeviceProgramType.AirConditioner -> DeviceProgramState.AirConditioner(
                 power = fields["power"] == true,
-                targetTemp = fields["target_temp"]?.toString()?.toIntOrNull()
-                    ?: fields["target_temperature"]?.toString()?.toIntOrNull()
+                targetTemp = mqttNumberToInt(fields["target_temp"])
+                    ?: mqttNumberToInt(fields["target_temperature"])
                     ?: 26,
                 mode = fields["mode"]?.toString() ?: "cool",
                 fanSpeed = fields["fan_speed"]?.toString() ?: "auto",

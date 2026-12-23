@@ -27,6 +27,37 @@ class DeviceProgramMqttStateLogicTest {
     }
 
     @Test
+    fun ac_setTargetTempFromMqtt_doublePayload() {
+        val fields = DeviceProgramMqttStateLogic.initialFields(DeviceProgramType.AirConditioner)
+        DeviceProgramMqttStateLogic.applyMqttCommand(
+            DeviceProgramType.AirConditioner,
+            fields,
+            mapOf("action" to "set_target_temp", "target_temp" to 22.0),
+        )
+        assertEquals(22, fields["target_temp"])
+        val decoded = DeviceProgramMqttStateLogic.decodeState(DeviceProgramType.AirConditioner, fields)
+        assertTrue(decoded is com.zhijia.app.data.deviceprogram.DeviceProgramState.AirConditioner)
+        assertEquals(22, (decoded as com.zhijia.app.data.deviceprogram.DeviceProgramState.AirConditioner).targetTemp)
+    }
+
+    @Test
+    fun ac_powerOnOffFromMqtt() {
+        val fields = DeviceProgramMqttStateLogic.initialFields(DeviceProgramType.AirConditioner)
+        DeviceProgramMqttStateLogic.applyMqttCommand(
+            DeviceProgramType.AirConditioner,
+            fields,
+            mapOf("action" to "on"),
+        )
+        assertEquals(true, fields["power"])
+        DeviceProgramMqttStateLogic.applyMqttCommand(
+            DeviceProgramType.AirConditioner,
+            fields,
+            mapOf("action" to "off"),
+        )
+        assertEquals(false, fields["power"])
+    }
+
+    @Test
     fun fanLight_localColorTemp() {
         val fields = DeviceProgramMqttStateLogic.initialFields(DeviceProgramType.FanLight)
         DeviceProgramMqttStateLogic.applyLocalCommand(

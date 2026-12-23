@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.zhijia.app.data.api.ApiResult
 import com.zhijia.app.data.api.CommissioningApi
 import com.zhijia.app.data.commission.DeviceDetailRepository
+import com.zhijia.app.data.device.DevicePowerState
 import com.zhijia.app.data.api.model.DeviceDetail
 import com.zhijia.app.data.lab.DeviceMqttStateHub
 import com.zhijia.app.data.model.tsl.DeviceCategory
@@ -63,12 +64,11 @@ class DeviceDetailViewModel(
         get() {
             val merged = mutableMapOf<String, Any?>()
             detail?.capabilities?.let { merged.putAll(it) }
-            presentation.shadow(deviceId)?.let { merged.putAll(it) }
-            mqttHub.liveState(deviceId)?.fields?.let { fields ->
-                merged.putAll(fields)
-                fields["target_temp"]?.let { merged["target_temperature"] = it }
-                fields["target_temperature"]?.let { merged["target_temp"] = it }
-            }
+            val mqttMerged = DevicePowerState.mergeLiveFields(
+                shadow = presentation.shadow(deviceId),
+                mqttFields = mqttHub.liveState(deviceId)?.fields,
+            )
+            merged.putAll(mqttMerged)
             return merged
         }
 
@@ -262,8 +262,17 @@ class DeviceDetailViewModel(
     }
 
     fun acPowerOn(): Boolean {
-        val raw = liveValues["power"] ?: liveValues["on"]
-        return raw == true || raw.toString() == "true" || raw == 1.0
+        val device = com.zhijia.app.data.api.model.CloudDevice(
+            id = deviceId,
+            homeId = detail?.homeId.orEmpty(),
+            name = detail?.name,
+            adapter = detail?.adapter.orEmpty(),
+            status = detail?.capabilitiesStatus ?: "ready",
+            createdAt = detail?.createdAt.orEmpty(),
+            online = detail?.online == true,
+            model = detail?.model,
+        )
+        return DevicePowerState.powerOn(device, liveValues)
     }
 
     fun failNextProbe() {

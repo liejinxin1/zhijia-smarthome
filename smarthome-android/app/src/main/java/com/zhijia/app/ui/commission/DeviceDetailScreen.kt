@@ -148,12 +148,7 @@ fun DeviceDetailScreen(
                         powerOn = acPowerOn,
                         targetTemp = targetTemperature,
                         onTargetTemp = { onPropertyChange("target_temp", it) },
-                        onPowerChange = { on ->
-                            onPropertyChange("power", on)
-                            if (!on) {
-                                onPropertyChange("on", false)
-                            }
-                        },
+                        onPowerChange = { on -> onPropertyChange("power", on) },
                     )
                     DeviceControlLayout.Generic -> {
                         if (thingSpec != null &&

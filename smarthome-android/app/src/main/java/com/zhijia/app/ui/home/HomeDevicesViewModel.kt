@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zhijia.app.data.api.ApiResult
 import com.zhijia.app.data.api.model.CloudDevice
+import com.zhijia.app.data.device.DevicePowerState
 import com.zhijia.app.data.home.HomeDevicesRepository
+import com.zhijia.app.data.provision.LocalPresentation
 import com.zhijia.app.data.lab.DeviceMqttStateHub
 import com.zhijia.app.data.lab.MqttConnectionStatus
 import com.zhijia.app.data.lab.resolveLabDeviceOnline
@@ -24,6 +26,7 @@ class HomeDevicesViewModel(
     private val repository: HomeDevicesRepository,
     private val session: AuthSession,
     private val mqttHub: DeviceMqttStateHub,
+    private val presentation: LocalPresentation,
     private val labMode: () -> Boolean,
     private val deviceCache: DeviceCacheStore? = null,
 ) : ViewModel() {
@@ -115,12 +118,14 @@ class HomeDevicesViewModel(
             mqttStatus != MqttConnectionStatus.Idle
     }
 
-    /** 实验室 MQTT 字段中的开关状态，无字段时视为关。 */
+    /** 与详情页相同的影子 + MQTT 合并逻辑；无实时字段时回退探测保存的云端状态。 */
     fun powerOn(device: CloudDevice): Boolean {
         mqttRevision
-        val fields = mqttHub.liveState(device.id)?.fields.orEmpty()
-        val on = fields["on"] ?: fields["power"]
-        return on == true || on.toString() == "true" || on == 1.0
+        val merged = DevicePowerState.mergeLiveFields(
+            shadow = presentation.shadow(device.id),
+            mqttFields = mqttHub.liveState(device.id)?.fields,
+        )
+        return DevicePowerState.powerOn(device, merged)
     }
 
     fun canTogglePower(device: CloudDevice): Boolean =
