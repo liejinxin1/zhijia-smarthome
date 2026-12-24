@@ -80,6 +80,33 @@ class BleDirectRepository(context: Context) {
         }
     }
 
+    /**
+     * 蓝牙连云配网前保持扫描并刷新地址（不清空已见列表，便于按 slotId 取最新 MAC）。
+     */
+    fun beginProvisionScan() {
+        if (!_scanning.value) {
+            val ok = scanner.startScan(clearSeen = false)
+            _scanning.value = ok
+            if (!ok) {
+                _scanHint.value = scanner.lastError
+            }
+        }
+        _discovered.value = scanner.currentResults()
+    }
+
+    /**
+     * 配网连接用：模拟设备按 slotId 取最近一次扫描地址；无 slot 则尽量匹配原地址。
+     */
+    fun resolveProvisionAddress(slotId: String, fallbackAddress: String): String {
+        val list = scanner.currentResults()
+        if (slotId != ZhijiaBleProtocol.DEFAULT_SLOT_ID) {
+            return list.firstOrNull { it.slotId == slotId }?.address ?: fallbackAddress
+        }
+        return list.firstOrNull { it.address.equals(fallbackAddress, ignoreCase = true) }?.address
+            ?: list.firstOrNull { it.slotId == ZhijiaBleProtocol.DEFAULT_SLOT_ID }?.address
+            ?: fallbackAddress
+    }
+
     fun stopScan() {
         scanner.stopScan()
         _scanning.value = false

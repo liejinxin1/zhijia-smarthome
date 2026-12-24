@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhijia.app.R
+import com.zhijia.app.data.deviceprogram.ZhijiaBleProtocol
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import androidx.compose.foundation.layout.height
@@ -45,6 +46,7 @@ fun BleCloudProvisionScreen(
                 ),
                 graph.messages,
                 address,
+                ZhijiaBleProtocol.DEFAULT_SLOT_ID,
                 name,
                 typeWire,
             )

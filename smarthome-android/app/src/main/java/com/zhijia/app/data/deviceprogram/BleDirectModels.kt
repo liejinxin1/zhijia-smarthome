@@ -12,7 +12,8 @@ data class BleDirectDiscovered(
     val rssi: Int,
     val lastSeenEpochMs: Long = System.currentTimeMillis(),
 ) {
-    val mapKey: String get() = ZhijiaBleProtocol.discoverMapKey(address, slotId)
+    /** 发现列表去重键（按 slot 或按地址，见 [BleDirectDiscoveryDedupe]） */
+    val mapKey: String get() = BleDirectDiscoveryDedupe.storageKey(address, slotId)
 }
 
 /** GATT 连接会话状态，供控制界面展示 */

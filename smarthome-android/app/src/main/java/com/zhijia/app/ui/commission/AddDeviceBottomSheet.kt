@@ -107,6 +107,7 @@ fun AddDeviceBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sheetStep by remember { mutableStateOf(AddDeviceSheetStep.Entry) }
     var bleBindAddress by remember { mutableStateOf<String?>(null) }
+    var bleBindSlotId by remember { mutableStateOf(ZhijiaBleProtocol.DEFAULT_SLOT_ID) }
     var bleBindName by remember { mutableStateOf("") }
     var bleBindTypeWire by remember { mutableStateOf("_") }
     /** 本轮弹层内已成功绑定设备，关闭时须刷新首页列表（不限于「打开设备」）。 */
@@ -156,6 +157,7 @@ fun AddDeviceBottomSheet(
         if (device.isBleDirectDevice()) {
             val address = ZhijiaBleProtocol.addressFromBleDirectId(device.id) ?: return
             bleBindAddress = address
+            bleBindSlotId = ZhijiaBleProtocol.slotIdFromBleDirectId(device.id)
             bleBindName = device.name
             bleBindTypeWire = device.bleDirectTypeWire()
             sheetStep = AddDeviceSheetStep.BleCloudBind
@@ -293,7 +295,7 @@ fun AddDeviceBottomSheet(
                             Spacer(Modifier.height(20.dp))
                             val graph = LocalAppGraph.current
                             val bleVm: BleCloudProvisionViewModel = viewModel(
-                                key = "$address/$bleBindName/$bleBindTypeWire",
+                                key = "$bleBindSlotId/$bleBindName/$bleBindTypeWire",
                                 factory = GraphFactory {
                                     BleCloudProvisionViewModel(
                                         com.zhijia.app.data.ble.BleCloudProvisionRepository(
@@ -302,6 +304,7 @@ fun AddDeviceBottomSheet(
                                         ),
                                         graph.messages,
                                         address,
+                                        bleBindSlotId,
                                         bleBindName,
                                         bleBindTypeWire,
                                     )

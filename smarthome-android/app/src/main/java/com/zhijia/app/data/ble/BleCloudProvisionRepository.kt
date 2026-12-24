@@ -12,6 +12,7 @@ class BleCloudProvisionRepository(
 ) {
     suspend fun bindBleDeviceProgram(
         bleAddress: String,
+        bleSlotId: String,
         deviceTypeWire: String,
         displayName: String,
     ): ApiResult<CommissionedResponse> {
@@ -24,6 +25,7 @@ class BleCloudProvisionRepository(
                 accessToken = access,
                 homeId = homeId,
                 bleAddress = bleAddress,
+                bleSlotId = bleSlotId,
                 deviceTypeWire = deviceTypeWire,
                 displayName = displayName,
             )

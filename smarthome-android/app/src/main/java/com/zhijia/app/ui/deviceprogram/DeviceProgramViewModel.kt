@@ -127,6 +127,9 @@ class DeviceProgramViewModel(
         mqttBoundSlotIds += slotId
         val mqtt = repository.mqttRuntime(slotId)
         val slotType = { repository.slots.firstOrNull { it.id == slotId }?.type ?: DeviceProgramType.Light }
+        if (mqtt.isConnected()) {
+            repository.markSlotCloudLinked(slotId, true)
+        }
         mqtt.onMqttConnectedChanged = { connected ->
             repository.markSlotCloudLinked(slotId, connected)
             if (!connected && repository.slots.firstOrNull { it.id == slotId }?.cloudBundle != null) {

@@ -153,8 +153,8 @@ class DeviceSimulationRepository(
                 type = type,
                 label = record.label,
                 cloudBundle = bundle,
-                cloudLinked = false,
-                cloudProvisionPending = bundle != null,
+                cloudLinked = record.cloudLinked,
+                cloudProvisionPending = bundle != null && !record.cloudLinked,
                 cloudLastError = null,
             )
         }

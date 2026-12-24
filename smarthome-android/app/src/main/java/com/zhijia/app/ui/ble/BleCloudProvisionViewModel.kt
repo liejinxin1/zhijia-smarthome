@@ -14,6 +14,7 @@ class BleCloudProvisionViewModel(
     private val repository: BleCloudProvisionRepository,
     private val messages: UserMessages,
     val bleAddress: String,
+    val bleSlotId: String,
     val deviceName: String,
     val typeWire: String,
 ) : ViewModel() {
@@ -38,6 +39,7 @@ class BleCloudProvisionViewModel(
             when (
                 val result = repository.bindBleDeviceProgram(
                     bleAddress = bleAddress,
+                    bleSlotId = bleSlotId,
                     deviceTypeWire = typeWire,
                     displayName = deviceName,
                 )

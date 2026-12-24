@@ -143,7 +143,13 @@ class AppGraph(context: Context) {
     }
 
     fun deviceProgramCloudProvisioner(): DeviceProgramCloudProvisioner =
-        DeviceProgramCloudProvisioner(appContext, commissioning, debugBackend, mqttHub)
+        DeviceProgramCloudProvisioner(
+            appContext,
+            commissioning,
+            debugBackend,
+            mqttHub,
+            bleDirectRepository,
+        )
 
     private fun syncMqttForPhase(phase: AppPhase) {
         if (phase.usesMqtt() && debugBackend.usesLocalFakeCloud()) {

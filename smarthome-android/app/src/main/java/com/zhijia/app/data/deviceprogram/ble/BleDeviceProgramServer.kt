@@ -93,6 +93,7 @@ class BleDeviceProgramServer(context: Context) {
     private fun restartAdvertiseIfRunning() {
         if (!advertising.get()) return
         val adapter = bluetoothManager.adapter ?: return
+        // 制造商数据在扫描响应里，Android 无法热更新，只能 stop/start；部分机型会换随机 MAC。
         adapter.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
         startAdvertise(adapter)
     }
