@@ -14,6 +14,7 @@ import com.zhijia.app.data.deviceprogram.AppRolePreferences
 import com.zhijia.app.data.deviceprogram.BleDirectRepository
 import com.zhijia.app.data.deviceprogram.DeviceProgramCloudProvisioner
 import com.zhijia.app.data.deviceprogram.ble.BleDeviceProgramServer
+import com.zhijia.app.data.deviceprogram.DeviceProgramSlotStore
 import com.zhijia.app.data.deviceprogram.DeviceSimulationRepository
 import com.zhijia.app.data.provision.FakeCommissioner
 import com.zhijia.app.data.provision.LabDiscoverableFakeCommissioner
@@ -22,6 +23,8 @@ import com.zhijia.app.data.provision.SimulatorPreferences
 import com.zhijia.app.data.storage.PreferencesDeviceCacheStore
 import com.zhijia.app.data.storage.PreferencesDevicePresentationStore
 import com.zhijia.app.data.storage.PreferencesRoomStore
+import com.zhijia.app.data.storage.HomeSceneStore
+import com.zhijia.app.data.storage.PreferencesHomeSceneStore
 import com.zhijia.app.data.storage.PreferencesUserCreatedRoomsStore
 import com.zhijia.app.data.storage.UserCreatedRoomsStore
 import com.zhijia.app.data.session.AndroidDeviceIdentity
@@ -58,9 +61,11 @@ class AppGraph(context: Context) {
     val deviceCacheStore = PreferencesDeviceCacheStore(appContext)
     val roomStore = PreferencesRoomStore(appContext)
     val userCreatedRoomsStore: UserCreatedRoomsStore = PreferencesUserCreatedRoomsStore(appContext)
+    val homeSceneStore: HomeSceneStore = PreferencesHomeSceneStore(appContext)
     val presentation = LocalPresentation(presentationStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope)
+    val deviceProgramSlotStore = DeviceProgramSlotStore(appContext)
+    val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope, deviceProgramSlotStore)
     val mqttHub = DeviceMqttStateHub(debugBackend, scope)
     val session: AuthSession
     private val backend: AppBackendHolder
@@ -138,7 +143,13 @@ class AppGraph(context: Context) {
     }
 
     fun deviceProgramCloudProvisioner(): DeviceProgramCloudProvisioner =
-        DeviceProgramCloudProvisioner(appContext, commissioning, debugBackend, mqttHub)
+        DeviceProgramCloudProvisioner(
+            appContext,
+            commissioning,
+            debugBackend,
+            mqttHub,
+            bleDirectRepository,
+        )
 
     private fun syncMqttForPhase(phase: AppPhase) {
         if (phase.usesMqtt() && debugBackend.usesLocalFakeCloud()) {

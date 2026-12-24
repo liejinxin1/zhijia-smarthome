@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,9 +103,6 @@ fun AddDeviceScreen(
     onSoftAp: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var matterCodeInput by remember { mutableStateOf("") }
-    var moreMethodsExpanded by remember { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -114,27 +112,88 @@ fun AddDeviceScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                actions = {
-                    IconButton(onClick = onRefreshScan, enabled = !scanning) {
-                        if (scanning) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.radar_rescan))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
-        Column(
+        AddDeviceEntryContent(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (!simulatorOn) {
+                .padding(padding),
+            simulatorOn = simulatorOn,
+            devices = devices,
+            bleScanHint = bleScanHint,
+            scanning = scanning,
+            claimToken = claimToken,
+            claimError = claimError,
+            loading = loading,
+            onRefreshScan = onRefreshScan,
+            onDeviceClick = onDeviceClick,
+            onCategoryClick = onCategoryClick,
+            onClaimToken = onClaimToken,
+            onClaim = onClaim,
+            onMatterWithCode = onMatterWithCode,
+            onSoftAp = onSoftAp,
+        )
+    }
+}
+
+/**
+ * 添加设备第一步：附近发现、品类入口、更多配网与转移。
+ * 供整页或底部弹层共用，逻辑与文案保持不变。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddDeviceEntryContent(
+    modifier: Modifier = Modifier,
+    simulatorOn: Boolean,
+    devices: List<MockDevice>,
+    bleScanHint: String? = null,
+    scanning: Boolean,
+    claimToken: String,
+    claimError: String?,
+    loading: Boolean,
+    onRefreshScan: () -> Unit,
+    onDeviceClick: (MockDevice) -> Unit,
+    onCategoryClick: (category: String) -> Unit,
+    onClaimToken: (String) -> Unit,
+    onClaim: () -> Unit,
+    onMatterWithCode: (String) -> Unit,
+    onSoftAp: () -> Unit,
+    showEntryHeader: Boolean = false,
+    onBle: (() -> Unit)? = null,
+    /** 为 false 时由外层弹层统一滚动，避免嵌套 verticalScroll 导致无限高度崩溃。 */
+    scrollContent: Boolean = true,
+) {
+    var matterCodeInput by remember { mutableStateOf("") }
+    var moreMethodsExpanded by remember { mutableStateOf(false) }
+    val scrollModifier = if (scrollContent) {
+        Modifier.verticalScroll(rememberScrollState())
+    } else {
+        Modifier
+    }
+
+    Column(
+        modifier = modifier
+            .then(scrollModifier)
+            .padding(horizontal = if (showEntryHeader) 0.dp else 16.dp, vertical = if (showEntryHeader) 0.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (showEntryHeader) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onRefreshScan, enabled = !scanning) {
+                    if (scanning) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.radar_rescan))
+                    }
+                }
+            }
+        }
+        if (!simulatorOn) {
                 Text(stringResource(R.string.simulator_off_title), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.simulator_off_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 bleScanHint?.let { InlineError(it) }
@@ -154,7 +213,6 @@ fun AddDeviceScreen(
 
             bleScanHint?.let { InlineError(it) }
 
-            // === 1. 雷达自动发现区域 (Auto Discovery) ===
             RadarDiscoveryCard(
                 devices = devices,
                 scanning = scanning,
@@ -162,7 +220,6 @@ fun AddDeviceScreen(
                 onDeviceClick = onDeviceClick,
             )
 
-            // === 2. 按品类手动查找添加 (Category Grid) ===
             Text(
                 text = stringResource(R.string.manual_add_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -170,7 +227,6 @@ fun AddDeviceScreen(
             )
             CategoryGrid(onCategoryClick = onCategoryClick)
 
-            // === 3. 更多配网方式与设备转移 (折叠收拢) ===
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -281,13 +337,24 @@ fun AddDeviceScreen(
             }
         }
     }
+
+/** 根据已绑定设备的 id / 名称推导图标（成功后的确认步使用）。 */
+fun iconForCommissionedDevice(displayName: String, deviceId: String?): ImageVector {
+    val pseudo = MockDevice(
+        id = deviceId.orEmpty(),
+        name = displayName,
+        channel = CommissionChannel.Matter,
+        model = "",
+        manufacturer = "",
+    )
+    return getDeviceIcon(pseudo)
 }
 
 /**
  * 商业级雷达发现卡片组件：显示动态雷达波纹与已搜寻到的待配网设备
  */
 @Composable
-private fun RadarDiscoveryCard(
+internal fun RadarDiscoveryCard(
     devices: List<MockDevice>,
     scanning: Boolean,
     onRefreshScan: () -> Unit,
@@ -382,7 +449,7 @@ private fun RadarDiscoveryCard(
  * 单个已发现设备卡片
  */
 @Composable
-private fun DiscoveredDeviceRow(
+internal fun DiscoveredDeviceRow(
     device: MockDevice,
     onClick: () -> Unit,
 ) {
@@ -464,7 +531,7 @@ private fun DiscoveredDeviceRow(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryGrid(onCategoryClick: (category: String) -> Unit) {
+internal fun CategoryGrid(onCategoryClick: (category: String) -> Unit) {
     val categories = listOf(
         CategoryItem("light", stringResource(R.string.category_light), Icons.Default.Lightbulb),
         CategoryItem("lock", stringResource(R.string.category_lock), Icons.Default.Lock),
@@ -592,12 +659,68 @@ fun ChannelScreen(
             )
         },
     ) { padding ->
-        Column(
+        ChannelFormContent(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(padding),
+            channel = channel,
+            hint = hint,
+            devices = devices,
+            selectedId = selectedId,
+            ssid = ssid,
+            password = password,
+            outcome = outcome,
+            loading = loading,
+            labBehaviorHint = labBehaviorHint,
+            discoverableError = discoverableError,
+            bleScanHint = bleScanHint,
+            onHint = onHint,
+            onSelect = onSelect,
+            onSsid = onSsid,
+            onPassword = onPassword,
+            onOutcome = onOutcome,
+            onStart = onStart,
+            onBleDirectConnect = onBleDirectConnect,
+            useSheetTextFields = false,
+        )
+    }
+}
+
+/** 通道配网表单：Matter / BLE / SoftAP，可在弹层或整页中复用。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChannelFormContent(
+    modifier: Modifier = Modifier,
+    channel: CommissionChannel,
+    hint: String,
+    devices: List<MockDevice>,
+    selectedId: String?,
+    ssid: String,
+    password: String,
+    outcome: LocalOutcome,
+    loading: Boolean,
+    labBehaviorHint: String?,
+    discoverableError: String? = null,
+    bleScanHint: String? = null,
+    onHint: (String) -> Unit,
+    onSelect: (String) -> Unit,
+    onSsid: (String) -> Unit,
+    onPassword: (String) -> Unit,
+    onOutcome: (LocalOutcome) -> Unit,
+    onStart: () -> Unit,
+    onBleDirectConnect: (MockDevice) -> Unit,
+    useSheetTextFields: Boolean = true,
+    scrollContent: Boolean = true,
+) {
+        val scrollModifier = if (scrollContent) {
+            Modifier.verticalScroll(rememberScrollState())
+        } else {
+            Modifier
+        }
+        Column(
+            modifier = modifier
+                .then(scrollModifier)
+                .padding(horizontal = if (useSheetTextFields) 0.dp else 16.dp, vertical = if (useSheetTextFields) 0.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val selectedDevice = devices.find { it.id == selectedId }
@@ -713,31 +836,54 @@ fun ChannelScreen(
             // 2. 通道特定参数配置
             if (channel == CommissionChannel.Matter) {
                 Text(stringResource(R.string.matter_gateway), color = MaterialTheme.colorScheme.primary)
-                OutlinedTextField(
-                    value = hint,
-                    onValueChange = onHint,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.matter_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
+                if (useSheetTextFields) {
+                    SheetLabeledField(
+                        label = stringResource(R.string.matter_hint),
+                        value = hint,
+                        onValueChange = onHint,
+                        keyboardType = KeyboardType.Number,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = hint,
+                        onValueChange = onHint,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.matter_hint)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
             } else if (!(channel == CommissionChannel.Ble && isBleDirect)) {
                 Text(stringResource(R.string.softap_guide), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = ssid,
-                    onValueChange = onSsid,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.wifi_ssid)) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = onPassword,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.wifi_password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                )
+                if (useSheetTextFields) {
+                    SheetLabeledField(
+                        label = stringResource(R.string.wifi_ssid),
+                        value = ssid,
+                        onValueChange = onSsid,
+                    )
+                    SheetLabeledField(
+                        label = stringResource(R.string.wifi_password),
+                        value = password,
+                        onValueChange = onPassword,
+                        isPassword = true,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = ssid,
+                        onValueChange = onSsid,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.wifi_ssid)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = onPassword,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.wifi_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
+                }
                 Text(stringResource(R.string.wifi_local_only), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             var devTestingExpanded by remember { mutableStateOf(false) }
@@ -791,6 +937,74 @@ fun ChannelScreen(
                 },
             )
         }
+}
+
+@Composable
+internal fun CommissionProgressContent(
+    stage: CommissionStage,
+    message: String?,
+    suggestGateway: Boolean,
+    cloudDependent: Boolean,
+    onRetry: () -> Unit,
+    onHaveTransferToken: () -> Unit,
+) {
+    when (stage) {
+        CommissionStage.Binding -> {
+            CircularProgressIndicator(modifier = Modifier.padding(vertical = 24.dp))
+            Text(stringResource(R.string.binding_body))
+        }
+        CommissionStage.Owned -> {
+            Text(stringResource(R.string.owned_body))
+            ZhijiaButton(onClick = onHaveTransferToken, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.owned_have_token))
+            }
+        }
+        CommissionStage.Failed -> {
+            Text(message.orEmpty())
+            ZhijiaButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.commission_retry))
+            }
+        }
+        else -> Unit
+    }
+    if (stage == CommissionStage.Binding && cloudDependent) {
+        CommissionHintBanner(
+            text = stringResource(R.string.cloud_dependent_banner),
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+    }
+}
+
+@Composable
+fun SheetLabeledField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isPassword: Boolean = false,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(
+                    width = 1.5.dp,
+                    color = com.zhijia.app.ui.theme.CoShellMint,
+                    shape = shape,
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(com.zhijia.app.ui.theme.CoShellMint),
+        )
     }
 }
 
@@ -933,7 +1147,7 @@ fun CommissionResultScreen(
 }
 
 @Composable
-private fun CommissionHintBanner(
+internal fun CommissionHintBanner(
     text: String,
     containerColor: androidx.compose.ui.graphics.Color,
     contentColor: androidx.compose.ui.graphics.Color,

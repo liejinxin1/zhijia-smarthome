@@ -25,13 +25,18 @@ public class MqttBridgeService implements MqttCallback {
 
     private final AppProperties props;
     private final DeviceStateRepository deviceStateRepository;
+    private final DeviceProgramMqttEventService deviceProgramMqttEventService;
     private final ObjectMapper objectMapper;
     private MqttClient client;
 
     public MqttBridgeService(
-            AppProperties props, DeviceStateRepository deviceStateRepository, ObjectMapper objectMapper) {
+            AppProperties props,
+            DeviceStateRepository deviceStateRepository,
+            DeviceProgramMqttEventService deviceProgramMqttEventService,
+            ObjectMapper objectMapper) {
         this.props = props;
         this.deviceStateRepository = deviceStateRepository;
+        this.deviceProgramMqttEventService = deviceProgramMqttEventService;
         this.objectMapper = objectMapper;
     }
 
@@ -75,7 +80,9 @@ public class MqttBridgeService implements MqttCallback {
             }
             String suffix = parts[4];
             if ("event".equals(suffix)) {
-                log.info("设备事件 topic={} payload={}", topic, text.length() > 256 ? text.substring(0, 256) + "…" : text);
+                String homeId = parts[1];
+                String deviceId = parts[3];
+                deviceProgramMqttEventService.handleDeviceEvent(homeId, deviceId, payload);
                 return;
             }
             if (!"state".equals(suffix)) {
@@ -96,6 +103,9 @@ public class MqttBridgeService implements MqttCallback {
             row.setDeviceId(deviceId);
             row.setHomeId(homeId);
             row.setPayload(new HashMap<>(payload));
+            Object onlineVal = payload.get("online");
+            row.setOnline(onlineVal != null ? Boolean.valueOf(String.valueOf(onlineVal)) : Boolean.TRUE);
+            row.setUpdatedAt(Instant.now());
         } else {
             row.setHomeId(homeId);
             row.setPayload(new HashMap<>(payload));

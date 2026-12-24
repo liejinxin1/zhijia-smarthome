@@ -75,9 +75,44 @@ class BleDirectRepository(context: Context) {
     }
 
     fun pollScanResults() {
-        if (_scanning.value) {
-            _discovered.value = scanner.currentResults()
+        // 配网监视地址时也需要读到扫描器最新缓存（过期条目会在 currentResults 里剔除）
+        _discovered.value = scanner.currentResults()
+    }
+
+    /**
+     * 蓝牙连云配网前保持扫描并刷新地址（不清空已见列表，便于按 slotId 取最新 MAC）。
+     */
+    fun beginProvisionScan() {
+        if (!_scanning.value) {
+            val ok = scanner.startScan(clearSeen = false)
+            _scanning.value = ok
+            if (!ok) {
+                _scanHint.value = scanner.lastError
+            }
         }
+        _discovered.value = scanner.currentResults()
+    }
+
+    /**
+     * 配网连接用：模拟设备按 slotId 取最近一次扫描地址；无 slot 则尽量匹配原地址。
+     */
+    fun resolveProvisionAddress(slotId: String, fallbackAddress: String): String {
+        return resolveProvisionAddressHint(slotId, fallbackAddress).address
+    }
+
+    fun resolveProvisionAddressHint(
+        slotId: String,
+        fallbackAddress: String,
+    ): BleProvisionAddressLogic.ResolveResult {
+        return BleProvisionAddressLogic.resolve(slotId, fallbackAddress, scanner.currentResults())
+    }
+
+    fun shouldAbortProvisionConnect(slotId: String, connectedAddress: String): Boolean {
+        return BleProvisionAddressLogic.shouldAbortForNewerAddress(
+            slotId,
+            connectedAddress,
+            scanner.currentResults(),
+        )
     }
 
     fun stopScan() {

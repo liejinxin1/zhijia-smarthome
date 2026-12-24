@@ -22,8 +22,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,9 +42,10 @@ import com.zhijia.app.ui.theme.CoShellMint
 import com.zhijia.app.ui.theme.CoShellMintContainer
 import com.zhijia.app.ui.theme.CoShellOnMint
 import com.zhijia.app.ui.theme.CoShellCardIconGraphicSize
+import com.zhijia.app.data.storage.SavedSceneRecord
+import com.zhijia.app.ui.theme.ZhijiaButton
 import com.zhijia.app.ui.theme.ZhijiaMainTabPageTitle
 import com.zhijia.app.ui.theme.ZhijiaTheme
-import kotlinx.coroutines.launch
 import androidx.compose.material3.SnackbarHostState
 
 @Composable
@@ -60,6 +61,9 @@ fun HomeScreen(
     mqttAlert: String? = null,
     labMode: Boolean = false,
     onAddDevice: () -> Unit = {},
+    sceneItems: List<HomeSceneItem> = emptyList(),
+    onAddScene: () -> Unit = {},
+    onActivateScene: (SavedSceneRecord) -> Unit = {},
     onOpenDevice: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState? = null,
     modifier: Modifier = Modifier,
@@ -81,6 +85,9 @@ fun HomeScreen(
         mqttAlert = mqttAlert,
         labMode = labMode,
         onAddDevice = onAddDevice,
+        sceneItems = sceneItems,
+        onAddScene = onAddScene,
+        onActivateScene = onActivateScene,
         onOpenDevice = onOpenDevice,
         onPowerChange = viewModel::onPowerChange,
         snackbarHostState = snackbarHostState,
@@ -102,6 +109,9 @@ private fun HomeContent(
     mqttAlert: String?,
     labMode: Boolean,
     onAddDevice: () -> Unit,
+    sceneItems: List<HomeSceneItem>,
+    onAddScene: () -> Unit,
+    onActivateScene: (SavedSceneRecord) -> Unit,
     onOpenDevice: (String) -> Unit,
     onPowerChange: (String, Boolean) -> Unit,
     snackbarHostState: SnackbarHostState?,
@@ -125,9 +135,6 @@ private fun HomeContent(
         onCloudPowerChange = onCloudPowerChange,
         onLocalPowerChange = onPowerChange,
     )
-    val scenes = emptyList<com.zhijia.app.data.model.Scene>()
-    val scope = rememberCoroutineScope()
-    val pendingTemplate = stringResource(R.string.scene_pending)
     val headerTitle = homeName.ifBlank { stringResource(R.string.home_default_name) }
 
     LazyColumn(
@@ -192,32 +199,46 @@ private fun HomeContent(
             }
         }
         item {
-            Text(
-                text = stringResource(R.string.home_section_scenes),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp),
-            )
-        }
-        if (scenes.isEmpty()) {
-            item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 12.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = stringResource(R.string.home_scenes_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    text = stringResource(R.string.home_section_scenes),
+                    style = MaterialTheme.typography.titleMedium,
                 )
+                TextButton(onClick = onAddScene) {
+                    Text(
+                        text = stringResource(R.string.scene_add_entry),
+                        color = CoShellMint,
+                    )
+                }
+            }
+        }
+        if (sceneItems.isEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_scenes_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ZhijiaButton(onClick = onAddScene, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.scene_add_entry))
+                    }
+                }
             }
         } else {
-            items(scenes, key = { it.id }) { scene ->
+            items(sceneItems, key = { it.record.id }) { item ->
                 HomeSceneRow(
-                    scene = scene,
-                    onActivate = {
-                        snackbarHostState?.let { host ->
-                            scope.launch {
-                                host.showSnackbar(pendingTemplate.format(scene.name))
-                            }
-                        }
-                    },
+                    scene = item.display,
+                    onActivate = { onActivateScene(item.record) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -386,6 +407,9 @@ private fun HomeContentPreview() {
             mqttAlert = null,
             labMode = false,
             onAddDevice = {},
+            sceneItems = emptyList(),
+            onAddScene = {},
+            onActivateScene = {},
             onOpenDevice = {},
             onPowerChange = { _, _ -> },
             snackbarHostState = null,

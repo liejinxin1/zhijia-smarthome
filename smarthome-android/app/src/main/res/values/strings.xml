@@ -18,6 +18,26 @@
     <string name="home_status_online">%1$d 台在线</string>
     <string name="home_section_scenes">场景</string>
     <string name="home_scenes_empty">还没有场景</string>
+    <string name="scene_add_entry">添加场景</string>
+    <string name="scene_add_title">添加场景</string>
+    <string name="scene_suggested_label">建议场景</string>
+    <string name="scene_template_morning">早晨场景</string>
+    <string name="scene_template_night">夜间场景</string>
+    <string name="scene_add_or">或</string>
+    <string name="scene_add_create_new">新建场景</string>
+    <string name="scene_add_step_name">命名场景</string>
+    <string name="scene_add_step_devices">添加设备到「%1$s」</string>
+    <string name="scene_add_step_actions">设置场景中的设备</string>
+    <string name="scene_add_name_required">请填写场景名称</string>
+    <string name="scene_add_name_placeholder">场景名称</string>
+    <string name="scene_filter_all">全部</string>
+    <string name="scene_add_no_devices">当前家庭还没有已添加的设备，仍可保存空场景。</string>
+    <string name="scene_add_no_devices_in_room">该房间下暂无设备，可切换筛选或返回上一步。</string>
+    <string name="scene_add_no_devices_picked">未选择设备，将保存为不包含设备的场景。</string>
+    <string name="scene_add_confirm">添加场景</string>
+    <string name="scene_add_success_title">场景已添加</string>
+    <string name="scene_add_success_body">已添加场景「%1$s」</string>
+    <string name="scene_execute_failed">以下设备未能执行：%1$s</string>
     <string name="device_light_intensity">亮度</string>
     <string name="device_ac_power">空调</string>
     <string name="device_ac_adjust">调节</string>
@@ -30,8 +50,7 @@
     <string name="device_switch_cd">%1$s开关</string>
 
     <string name="scenes_title">场景</string>
-    <string name="scenes_subtitle">常用场景占位。点卡片只会提示，不会控制真实设备。</string>
-    <string name="scene_pending">「%1$s」还不能执行，接入智家架构后再接上。</string>
+    <string name="scenes_subtitle">在此查看本机保存的场景；在首页可添加并执行。</string>
 
     <string name="rooms_title">房间</string>
     <string name="rooms_empty">还没有设置房间名的设备</string>
@@ -266,6 +285,14 @@
     <string name="quick_select_room">常用房间</string>
     <string name="name_local_only">名称和房间只保存在本机，合同里没有这两个上报字段。</string>
     <string name="finish_add">完成</string>
+    <string name="add_device_step_location">选择位置</string>
+    <string name="add_device_step_name">设备名称</string>
+    <string name="add_device_room_placeholder">房间名称（可选）</string>
+    <string name="add_device_name_placeholder">给设备起个名字</string>
+    <string name="add_device_success_title">设备已添加</string>
+    <string name="add_device_success_detail">「%1$s」%2$s</string>
+    <string name="add_device_success_room_part">到「%1$s」</string>
+    <string name="add_device_no_rooms_hint">还没有房间，可直接填写名称；也可在下方输入新房间名。</string>
     <string name="claim_token_label">转移令牌</string>
     <string name="claim_action">认领到这个家</string>
     <string name="device_detail_title">设备</string>
@@ -289,6 +316,12 @@
     <string name="device_program_start_adv">开始广播</string>
     <string name="device_program_stop_adv">停止广播</string>
     <string name="device_program_exit">退出设备模式，回到智家 App</string>
+    <string name="device_program_reset_current">重置当前模拟设备</string>
+    <string name="device_program_reset_all">全部重置</string>
+    <string name="device_program_reset_confirm_action">确认</string>
+    <string name="device_program_reset_confirm_title">确认重置？</string>
+    <string name="device_program_reset_confirm_message">将断开 MQTT、清除本机连云信息，并请求云端解除该 dp 设备绑定。重置后可重新广播，由任意账号重新添加。</string>
+    <string name="device_program_reset_all_confirm_message">将对本机所有模拟设备执行重置（同上）。</string>
     <string name="device_program_status_advertising">广播中（可被控制端扫描）</string>
     <string name="device_program_status_idle">未广播</string>
     <string name="device_program_status_connected">已连接控制端：%1$d</string>

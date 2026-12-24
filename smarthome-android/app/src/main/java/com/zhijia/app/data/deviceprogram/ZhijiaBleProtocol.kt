@@ -133,5 +133,7 @@ object ZhijiaBleProtocol {
         return rest.substringAfter('#', DEFAULT_SLOT_ID)
     }
 
+    /** @deprecated 发现列表去重请用 [BleDirectDiscoveryDedupe.storageKey] */
+    @Deprecated("发现列表按 slot 合并请用 BleDirectDiscoveryDedupe.storageKey")
     fun discoverMapKey(address: String, slotId: String): String = "$address#$slotId"
 }

@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zhijia.app.data.api.ApiResult
 import com.zhijia.app.data.api.model.CloudDevice
+import com.zhijia.app.data.device.DevicePowerState
 import com.zhijia.app.data.home.HomeDevicesRepository
+import com.zhijia.app.data.provision.LocalPresentation
 import com.zhijia.app.data.lab.DeviceMqttStateHub
 import com.zhijia.app.data.lab.MqttConnectionStatus
 import com.zhijia.app.data.lab.resolveLabDeviceOnline
@@ -24,6 +26,7 @@ class HomeDevicesViewModel(
     private val repository: HomeDevicesRepository,
     private val session: AuthSession,
     private val mqttHub: DeviceMqttStateHub,
+    private val presentation: LocalPresentation,
     private val labMode: () -> Boolean,
     private val deviceCache: DeviceCacheStore? = null,
 ) : ViewModel() {
@@ -115,12 +118,15 @@ class HomeDevicesViewModel(
             mqttStatus != MqttConnectionStatus.Idle
     }
 
-    /** 实验室 MQTT 字段中的开关状态，无字段时视为关。 */
+    /** 与详情页相同的影子 + MQTT 合并逻辑；无实时字段时回退探测保存的云端状态。 */
     fun powerOn(device: CloudDevice): Boolean {
         mqttRevision
-        val fields = mqttHub.liveState(device.id)?.fields.orEmpty()
-        val on = fields["on"] ?: fields["power"]
-        return on == true || on.toString() == "true" || on == 1.0
+        val merged = DevicePowerState.mergeLiveFields(
+            cloudCapabilities = device.capabilities,
+            shadow = presentation.shadow(device.id),
+            mqttFields = mqttHub.liveState(device.id)?.fields,
+        )
+        return DevicePowerState.powerOn(device, merged)
     }
 
     fun canTogglePower(device: CloudDevice): Boolean =
@@ -133,6 +139,55 @@ class HomeDevicesViewModel(
             val homeId = session.currentHomeId() ?: return@launch
             val action = if (on) "on" else "off"
             mqttHub.publishCommand(homeId, device.id, mapOf("action" to action))
+        }
+    }
+
+    /**
+     * 执行场景里保存的开关动作：按设备控制页同类指令逐台 MQTT 下发（不单认首页灯的 canTogglePower）。
+     * @param onComplete 返回未能执行的设备说明列表（空表示全部尝试成功）。
+     */
+    fun executeSceneActions(
+        deviceActions: Map<String, Boolean>,
+        onComplete: (failedDeviceNames: List<String>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val homeId = session.currentHomeId()
+            if (homeId == null) {
+                onComplete(listOf("当前未进入家庭"))
+                return@launch
+            }
+            mqttRevision
+            val failed = mutableListOf<String>()
+            for ((deviceId, wantOn) in deviceActions) {
+                val device = devices.find { it.id == deviceId }
+                if (device == null) {
+                    failed.add(deviceId)
+                    continue
+                }
+                val label = title(device)
+                if (!deviceOnline(device)) {
+                    failed.add(label)
+                    continue
+                }
+                val live = mqttHub.liveState(device.id)?.fields.orEmpty()
+                when (
+                    val plan = SceneExecutionPlanner.plan(
+                        device = device,
+                        wantPowerOn = wantOn,
+                        liveFields = live,
+                        displayName = label,
+                    )
+                ) {
+                    is SceneCommandPlan.Unsupported -> failed.add(plan.reason)
+                    is SceneCommandPlan.Command -> {
+                        val published = mqttHub.publishCommand(homeId, device.id, plan.payload)
+                        if (!published) {
+                            failed.add(label)
+                        }
+                    }
+                }
+            }
+            onComplete(failed)
         }
     }
 

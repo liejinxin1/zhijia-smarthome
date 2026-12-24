@@ -5,18 +5,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.zhijia.app.data.deviceprogram.AppRolePreferences
 import com.zhijia.app.data.deviceprogram.BlePermissionHelper
 import com.zhijia.app.data.deviceprogram.BlePermissionKind
 import com.zhijia.app.data.deviceprogram.DeviceControlCommand
 import com.zhijia.app.data.deviceprogram.DeviceProgramCloudBundle
-import com.zhijia.app.data.deviceprogram.DeviceProgramEvents
 import com.zhijia.app.data.deviceprogram.DeviceProgramState
 import com.zhijia.app.data.deviceprogram.DeviceProgramType
 import com.zhijia.app.data.deviceprogram.DeviceSimulationRepository
 import com.zhijia.app.data.deviceprogram.SimulatedDeviceSlot
 import com.zhijia.app.data.deviceprogram.mqtt.DeviceProgramMqttStateLogic
 import com.zhijia.app.di.AppGraph
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class DeviceProgramViewModel(
     private val graph: AppGraph,
@@ -54,7 +56,13 @@ class DeviceProgramViewModel(
         expandedSlotId = repository.slots.firstOrNull()?.id
         refreshSlotsFromRepo()
         bindServerCallbacks()
-        repository.slots.forEach { ensureMqttCallbacks(it.id) }
+        repository.slots.forEach { slot ->
+            ensureMqttCallbacks(slot.id)
+            // 覆盖安装或进程重启后，用本机保存的连云参数自动恢复 MQTT（同一 deviceId）。
+            slot.cloudBundle?.let { bundle ->
+                repository.mqttRuntime(slot.id).connect(bundle)
+            }
+        }
         peripheralSupported = server.peripheralSupported
         repository.onActiveSlotChanged = {
             broadcastSlotId = repository.activeSlotId
@@ -119,10 +127,19 @@ class DeviceProgramViewModel(
         mqttBoundSlotIds += slotId
         val mqtt = repository.mqttRuntime(slotId)
         val slotType = { repository.slots.firstOrNull { it.id == slotId }?.type ?: DeviceProgramType.Light }
+        if (mqtt.isConnected()) {
+            repository.markSlotCloudLinked(slotId, true)
+        }
         mqtt.onMqttConnectedChanged = { connected ->
             repository.markSlotCloudLinked(slotId, connected)
+            if (!connected && repository.slots.firstOrNull { it.id == slotId }?.cloudBundle != null) {
+                status = DeviceProgramStatus(
+                    "「${slotLabel(slotId)}」MQTT 已断开，控制端可能显示离线。",
+                    DeviceProgramStatus.Kind.Info,
+                )
+            }
             if (connected) {
-                repository.setSlotCloudError(slotId, null)
+                repository.clearSlotCloudError(slotId)
                 if (slotId == broadcastSlotId) {
                     server.setCloudLinked(true)
                     activeSlotBleConnections = 0
@@ -257,12 +274,12 @@ class DeviceProgramViewModel(
                 "请先解决连云失败：${slot.cloudLastError}",
                 DeviceProgramStatus.Kind.Error,
             )
-            slot.cloudProvisionPending -> status = DeviceProgramStatus(
-                "MQTT 尚未连上，请检查控制端 IP 与端口。",
+            slot.cloudProvisionPending || slot.cloudBundle != null -> status = DeviceProgramStatus(
+                "设备未连云，开关指令未上报云端。请检查本机 MQTT 与电脑真云是否可达。",
                 DeviceProgramStatus.Kind.Error,
             )
             slotId == broadcastSlotId -> server.applyLocalControl(command)
-            else -> status = DeviceProgramStatus("该设备未连云，请广播后由控制端配网。", DeviceProgramStatus.Kind.Info)
+            else -> status = DeviceProgramStatus("该设备尚未配网，请先广播并由控制端完成蓝牙连云。", DeviceProgramStatus.Kind.Info)
         }
         bumpSlotState()
     }
@@ -274,6 +291,57 @@ class DeviceProgramViewModel(
         } else {
             status = DeviceProgramStatus("请先成功连云后再上报事件。", DeviceProgramStatus.Kind.Error)
         }
+    }
+
+    /** 一键重置当前展开（或轮播中）的模拟设备。 */
+    fun resetCurrentSimulatedDevice() {
+        val slotId = expandedSlotId ?: broadcastSlotId ?: repository.slots.firstOrNull()?.id
+        if (slotId == null) {
+            status = DeviceProgramStatus("没有可重置的模拟设备。", DeviceProgramStatus.Kind.Error)
+            return
+        }
+        viewModelScope.launch { performSlotReset(listOf(slotId)) }
+    }
+
+    /** 重置本机全部模拟设备槽位。 */
+    fun resetAllSimulatedDevices() {
+        val ids = repository.slots.map { it.id }
+        if (ids.isEmpty()) {
+            status = DeviceProgramStatus("没有可重置的模拟设备。", DeviceProgramStatus.Kind.Error)
+            return
+        }
+        viewModelScope.launch { performSlotReset(ids) }
+    }
+
+    private suspend fun performSlotReset(slotIds: List<String>) {
+        if (advertising) stopBroadcast()
+        var cloudNotified = false
+        for (slotId in slotIds) {
+            val bundle = repository.slots.firstOrNull { it.id == slotId }?.cloudBundle
+            val mqtt = repository.mqttRuntime(slotId)
+            if (bundle != null && !mqtt.isConnected()) {
+                mqtt.connect(bundle)
+                delay(2_500)
+            }
+            if (mqtt.isConnected()) {
+                mqtt.publishSelfResetRequest()
+                cloudNotified = true
+                delay(400)
+            }
+            mqtt.disconnect()
+            repository.clearSlotCloud(slotId)
+            if (slotId == broadcastSlotId) {
+                server.setCloudLinked(false)
+            }
+        }
+        refreshSlotsFromRepo()
+        bumpSlotState()
+        val suffix = if (cloudNotified) {
+            "云端绑定已请求解除，可重新广播并由任意账号添加。"
+        } else {
+            "本机已清空；若仍有云端残留绑定，请连云后再次重置或由控制端解绑。"
+        }
+        status = DeviceProgramStatus("重置完成。$suffix", DeviceProgramStatus.Kind.Success)
     }
 
     fun exitDeviceMode() {

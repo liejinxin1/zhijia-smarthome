@@ -22,31 +22,27 @@ import androidx.navigation.navArgument
 import android.net.Uri
 import com.zhijia.app.R
 import com.zhijia.app.data.deviceprogram.BlePermissionKind
-import com.zhijia.app.data.deviceprogram.ZhijiaBleProtocol
-import com.zhijia.app.data.deviceprogram.bleDirectTypeWire
-import com.zhijia.app.data.deviceprogram.isBleDirectDevice
 import com.zhijia.app.ui.ble.BleCloudProvisionScreen
 import com.zhijia.app.ui.deviceprogram.RequestBlePermissionsOnLaunch
 import com.zhijia.app.data.api.model.CloudDevice
 import com.zhijia.app.data.api.model.OtpPurpose
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.zhijia.app.di.AppGraph
 import com.zhijia.app.di.GraphFactory
 import com.zhijia.app.di.LocalAppGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
-import com.zhijia.app.data.provision.CommissionChannel
-import com.zhijia.app.ui.commission.AddDeviceScreen
-import com.zhijia.app.ui.commission.ChannelScreen
-import com.zhijia.app.ui.commission.CommissionResultScreen
-import com.zhijia.app.ui.commission.CommissionStage
+import com.zhijia.app.ui.commission.AddDeviceBottomSheet
 import com.zhijia.app.ui.commission.CommissioningViewModel
 import com.zhijia.app.ui.commission.DeviceDetailScreen
 import com.zhijia.app.ui.commission.DeviceDetailViewModel
 import com.zhijia.app.ui.home.HomeDevicesViewModel
+import com.zhijia.app.ui.home.HomeScenesViewModel
 import com.zhijia.app.ui.home.HomeScreen
+import com.zhijia.app.ui.scene.AddSceneBottomSheet
 import com.zhijia.app.ui.profile.ProfileScreen
 import com.zhijia.app.ui.rooms.AddRoomBottomSheet
 import com.zhijia.app.ui.rooms.RoomDetailScreen
@@ -99,11 +95,69 @@ fun ZhijiaNavHost(
                     devicesViewModel.onBackendRebuilt()
                 }
             }
+            val commissioningViewModel: CommissioningViewModel = viewModel(
+                key = "commissioning",
+                factory = commissioningFactory(graph),
+            )
+            val roomsViewModel: RoomsViewModel = viewModel(
+                key = "rooms_vm_home",
+                factory = roomsViewModelFactory(graph),
+            )
+            LaunchedEffect(Unit) { roomsViewModel.reload() }
+            val homeScenesViewModel: HomeScenesViewModel = viewModel(
+                key = "home_scenes",
+                factory = homeScenesFactory(graph),
+            )
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    homeScenesViewModel.reload()
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            var showAddDeviceSheet by remember { mutableStateOf(false) }
+            var showAddSceneSheet by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            val sceneExecuteFailedTemplate = stringResource(R.string.scene_execute_failed)
+            var blePermissionsReady by remember { mutableStateOf(false) }
+            LaunchedEffect(showAddDeviceSheet) {
+                if (!showAddDeviceSheet) return@LaunchedEffect
+                if (graph.usesLocalFakeCloud) {
+                    commissioningViewModel.refreshDiscoverableList()
+                }
+                commissioningViewModel.refreshBleDirectScan()
+            }
+            RequestBlePermissionsOnLaunch(
+                kind = BlePermissionKind.ScanAndConnect,
+                trigger = showAddDeviceSheet,
+                onReady = {
+                    blePermissionsReady = true
+                    if (showAddDeviceSheet) {
+                        commissioningViewModel.refreshBleDirectScan()
+                    }
+                },
+                onDenied = { msg ->
+                    commissioningViewModel.bleScanHint = msg ?: "未授予蓝牙扫描权限，仍可走模拟配网。"
+                },
+            )
+            LaunchedEffect(showAddDeviceSheet, blePermissionsReady) {
+                if (!showAddDeviceSheet || !blePermissionsReady) return@LaunchedEffect
+                while (isActive) {
+                    commissioningViewModel.pollBleDirectScan()
+                    delay(1_500)
+                }
+            }
             val mqttAlert = if (devicesViewModel.showMqttDisconnectedBanner()) {
                 stringResource(R.string.mqtt_disconnected_banner)
             } else {
                 null
             }
+            val commissionRoomChoices = buildRoomGroups(
+                devices = devicesViewModel.devices,
+                room = devicesViewModel::room,
+                poweredOn = { false },
+                deviceIcon = ::cloudDeviceTypeIcon,
+                userCreatedRooms = roomsViewModel.userCreatedRooms,
+            ).map { it.roomName }
             HomeScreen(
                 homeName = homeName,
                 cloudDevices = devicesViewModel.devices,
@@ -115,10 +169,46 @@ fun ZhijiaNavHost(
                 onCloudPowerChange = devicesViewModel::setPower,
                 mqttAlert = mqttAlert,
                 labMode = graph.usesLocalFakeCloud,
-                onAddDevice = { navController.navigate("add_device") },
+                onAddDevice = { showAddDeviceSheet = true },
+                sceneItems = homeScenesViewModel.uiItems(),
+                onAddScene = { showAddSceneSheet = true },
+                onActivateScene = { record ->
+                    devicesViewModel.executeSceneActions(record.deviceActions) { failed ->
+                        scope.launch {
+                            if (failed.isNotEmpty()) {
+                                snackbarHostState.showSnackbar(
+                                    sceneExecuteFailedTemplate.format(failed.joinToString("、")),
+                                )
+                            }
+                        }
+                    }
+                },
                 onOpenDevice = { navController.navigate("device/$it") },
                 snackbarHostState = snackbarHostState,
             )
+            if (showAddSceneSheet) {
+                AddSceneBottomSheet(
+                    devices = devicesViewModel.devices,
+                    deviceTitle = devicesViewModel::title,
+                    deviceRoom = devicesViewModel::room,
+                    roomFilterNames = commissionRoomChoices,
+                    devicePowerOn = devicesViewModel::powerOn,
+                    onSave = homeScenesViewModel::addScene,
+                    onDismiss = { showAddSceneSheet = false },
+                )
+            }
+            if (showAddDeviceSheet) {
+                AddDeviceBottomSheet(
+                    viewModel = commissioningViewModel,
+                    availableRooms = commissionRoomChoices,
+                    onOpenDevice = { deviceId ->
+                        showAddDeviceSheet = false
+                        navController.navigate("device/$deviceId")
+                    },
+                    onFinished = { devicesViewModel.refresh() },
+                    onDismiss = { showAddDeviceSheet = false },
+                )
+            }
         }
         composable(ZhijiaDestination.Rooms.route) {
             val devicesViewModel: HomeDevicesViewModel = viewModel(
@@ -257,241 +347,6 @@ fun ZhijiaNavHost(
                 onUnbind = { navController.navigate(AppRoutes.UNBIND) },
                 onDeleteHome = { navController.navigate(AppRoutes.stepUp(OtpPurpose.DELETE_HOME)) },
             )
-        }
-        composable("add_device") {
-            val owner = navController.getBackStackEntry(ZhijiaDestination.Home.route)
-            val homeDevices: HomeDevicesViewModel = viewModel(
-                viewModelStoreOwner = owner,
-                factory = homeDevicesFactory(graph),
-            )
-            val viewModel: CommissioningViewModel = viewModel(
-                viewModelStoreOwner = owner,
-                factory = commissioningFactory(graph),
-            )
-            LaunchedEffect(Unit) {
-                if (graph.usesLocalFakeCloud) {
-                    viewModel.refreshDiscoverableList()
-                }
-            }
-            var blePermissionsReady by remember { mutableStateOf(false) }
-            RequestBlePermissionsOnLaunch(
-                kind = BlePermissionKind.ScanAndConnect,
-                trigger = true,
-                onReady = {
-                    blePermissionsReady = true
-                    viewModel.refreshBleDirectScan()
-                },
-                onDenied = { msg ->
-                    viewModel.bleScanHint = msg ?: "未授予蓝牙扫描权限，仍可走模拟配网。"
-                },
-            )
-            LaunchedEffect(blePermissionsReady) {
-                if (!blePermissionsReady) return@LaunchedEffect
-                while (isActive) {
-                    viewModel.pollBleDirectScan()
-                    delay(1_500)
-                }
-            }
-            when (viewModel.stage) {
-                CommissionStage.Form -> AddDeviceScreen(
-                    simulatorOn = viewModel.simulatorOn(),
-                    devices = viewModel.allDiscoverableDevices(),
-                    bleScanHint = viewModel.bleScanHint,
-                    scanning = viewModel.discoverableLoading,
-                    claimToken = viewModel.claimToken,
-                    claimError = viewModel.message,
-                    loading = viewModel.loading,
-                    onRefreshScan = {
-                        viewModel.refreshDiscoverableList()
-                        if (blePermissionsReady) viewModel.refreshBleDirectScan()
-                    },
-                    onDeviceClick = { device ->
-                        if (device.isBleDirectDevice()) {
-                            val address = ZhijiaBleProtocol.addressFromBleDirectId(device.id)
-                            if (address != null) {
-                                navController.navigate(
-                                    "ble_cloud_provision/${Uri.encode(address)}/${Uri.encode(device.name)}/${device.bleDirectTypeWire()}",
-                                )
-                            }
-                            return@AddDeviceScreen
-                        }
-                        viewModel.channel = device.channel
-                        viewModel.selectedId = device.id
-                        viewModel.displayName = device.name
-                        if (!device.matterCode.isNullOrBlank()) {
-                            viewModel.hint = device.matterCode
-                        }
-                        viewModel.stage = CommissionStage.Form
-                        navController.navigate("channel/${device.channel.wire}")
-                    },
-                    onCategoryClick = { category ->
-                        val matching = viewModel.allDiscoverableDevices().firstOrNull { d ->
-                            val id = d.id.lowercase()
-                            val name = d.name.lowercase()
-                            when (category) {
-                                "lock" -> id.startsWith("lock") || name.contains("锁")
-                                "light" -> id.startsWith("light") || name.contains("灯")
-                                "ac" -> id.startsWith("ac") || name.contains("空调")
-                                "curtain" -> id.startsWith("curtain") || name.contains("窗帘")
-                                "plug" -> id.startsWith("plug") || id.startsWith("switch") || name.contains("插座")
-                                "sensor" -> id.startsWith("sensor") || name.contains("温湿度")
-                                "motion" -> id.startsWith("motion") || name.contains("人体")
-                                else -> false
-                            }
-                        }
-                        if (matching != null) {
-                            viewModel.channel = matching.channel
-                            viewModel.selectedId = matching.id
-                            viewModel.displayName = matching.name
-                            if (!matching.matterCode.isNullOrBlank()) {
-                                viewModel.hint = matching.matterCode
-                            }
-                            viewModel.stage = CommissionStage.Form
-                            navController.navigate("channel/${matching.channel.wire}")
-                        } else {
-                            if (category == "lock") {
-                                viewModel.channel = CommissionChannel.Matter
-                                viewModel.selectedId = null
-                                viewModel.stage = CommissionStage.Form
-                                navController.navigate("channel/matter")
-                            } else {
-                                viewModel.channel = CommissionChannel.Ble
-                                viewModel.selectedId = null
-                                viewModel.stage = CommissionStage.Form
-                                navController.navigate("channel/ble")
-                            }
-                        }
-                    },
-                    onClaimToken = { viewModel.claimToken = it },
-                    onClaim = viewModel::claim,
-                    onMatterWithCode = { code ->
-                        viewModel.channel = CommissionChannel.Matter
-                        viewModel.hint = code.trim()
-                        viewModel.selectedId = null
-                        viewModel.stage = CommissionStage.Form
-                        navController.navigate("channel/matter")
-                    },
-                    onBle = {
-                        viewModel.channel = CommissionChannel.Ble
-                        viewModel.selectedId = viewModel.devices().firstOrNull()?.id
-                        navController.navigate("channel/ble")
-                    },
-                    onSoftAp = {
-                        viewModel.channel = CommissionChannel.SoftAp
-                        viewModel.selectedId = viewModel.devices().firstOrNull()?.id
-                        navController.navigate("channel/softap")
-                    },
-                    onBack = { navController.popBackStack() },
-                )
-                else -> CommissionResultScreen(
-                    stage = viewModel.stage,
-                    message = viewModel.message,
-                    suggestGateway = viewModel.suggestGateway,
-                    cloudDependent = viewModel.cloudDependent,
-                    displayName = viewModel.displayName,
-                    room = viewModel.room,
-                    availableRooms = viewModel.availableRooms(),
-                    onName = { viewModel.displayName = it },
-                    onRoom = { viewModel.room = it },
-                    onSave = {
-                        viewModel.saveName()
-                        viewModel.stage = CommissionStage.Form
-                        homeDevices.refresh()
-                        navController.popBackStack(ZhijiaDestination.Home.route, inclusive = false)
-                    },
-                    onBack = {
-                        viewModel.stage = CommissionStage.Form
-                        viewModel.message = null
-                    },
-                    onRetry = viewModel::resetToForm,
-                    onHaveTransferToken = {
-                        viewModel.stage = CommissionStage.Form
-                        viewModel.message = null
-                        navController.popBackStack("add_device", inclusive = false)
-                    },
-                )
-            }
-        }
-        composable("channel/{channel}") { entry ->
-            val owner = navController.getBackStackEntry(ZhijiaDestination.Home.route)
-            val homeDevices: HomeDevicesViewModel = viewModel(
-                viewModelStoreOwner = owner,
-                factory = homeDevicesFactory(graph),
-            )
-            val viewModel: CommissioningViewModel = viewModel(
-                viewModelStoreOwner = owner,
-                factory = commissioningFactory(graph),
-            )
-            val wire = entry.arguments?.getString("channel") ?: "matter"
-            val channel = CommissionChannel.fromWire(wire) ?: CommissionChannel.Matter
-            LaunchedEffect(wire, graph.usesLocalFakeCloud) {
-                viewModel.channel = channel
-                if (graph.usesLocalFakeCloud) {
-                    viewModel.refreshDiscoverableList()
-                }
-                if (channel == CommissionChannel.Ble) {
-                    viewModel.refreshBleDirectScan()
-                }
-            }
-            if (viewModel.stage == CommissionStage.Form) {
-                ChannelScreen(
-                    channel = channel,
-                    hint = viewModel.hint,
-                    devices = viewModel.devices(),
-                    selectedId = viewModel.selectedId,
-                    ssid = viewModel.ssid,
-                    password = viewModel.wifiPassword,
-                    outcome = viewModel.outcome,
-                    loading = viewModel.loading || viewModel.discoverableLoading,
-                    labBehaviorHint = viewModel.labBehaviorHint,
-                    discoverableError = viewModel.discoverableError,
-                    bleScanHint = viewModel.bleScanHint,
-                    onHint = { viewModel.hint = it },
-                    onSelect = { id ->
-                        viewModel.selectedId = id
-                        viewModel.devices().find { it.id == id }?.matterCode?.let { viewModel.hint = it }
-                    },
-                    onSsid = { viewModel.ssid = it },
-                    onPassword = { viewModel.wifiPassword = it },
-                    onOutcome = { viewModel.outcome = it },
-                    onStart = viewModel::start,
-                    onBleDirectConnect = { device ->
-                        val address = ZhijiaBleProtocol.addressFromBleDirectId(device.id) ?: return@ChannelScreen
-                        navController.navigate(
-                            "ble_cloud_provision/${Uri.encode(address)}/${Uri.encode(device.name)}/${device.bleDirectTypeWire()}",
-                        )
-                    },
-                    onBack = { navController.popBackStack() },
-                )
-            } else {
-                CommissionResultScreen(
-                    stage = viewModel.stage,
-                    message = viewModel.message,
-                    suggestGateway = viewModel.suggestGateway,
-                    cloudDependent = viewModel.cloudDependent,
-                    displayName = viewModel.displayName,
-                    room = viewModel.room,
-                    availableRooms = viewModel.availableRooms(),
-                    onName = { viewModel.displayName = it },
-                    onRoom = { viewModel.room = it },
-                    onSave = {
-                        viewModel.saveName()
-                        viewModel.stage = CommissionStage.Form
-                        homeDevices.refresh()
-                        navController.popBackStack(ZhijiaDestination.Home.route, inclusive = false)
-                    },
-                    onBack = {
-                        viewModel.stage = CommissionStage.Form
-                        navController.popBackStack()
-                    },
-                    onRetry = viewModel::resetToForm,
-                    onHaveTransferToken = {
-                        viewModel.stage = CommissionStage.Form
-                        viewModel.message = null
-                        navController.popBackStack("add_device", inclusive = false)
-                    },
-                )
-            }
         }
         composable(
             route = "ble_cloud_provision/{address}/{name}/{typeWire}",
@@ -669,6 +524,13 @@ fun ZhijiaNavHost(
     }
 }
 
+private fun homeScenesFactory(graph: AppGraph) = GraphFactory {
+    HomeScenesViewModel(
+        session = graph.session,
+        sceneStore = graph.homeSceneStore,
+    )
+}
+
 private fun roomsViewModelFactory(graph: AppGraph) = GraphFactory {
     RoomsViewModel(
         session = graph.session,
@@ -686,6 +548,7 @@ private fun homeDevicesFactory(graph: AppGraph) = GraphFactory {
         ),
         session = graph.session,
         mqttHub = graph.mqttHub,
+        presentation = graph.presentation,
         labMode = { graph.usesLocalFakeCloud },
         deviceCache = graph.deviceCacheStore,
     )

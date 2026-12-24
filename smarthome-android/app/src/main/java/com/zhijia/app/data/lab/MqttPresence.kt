@@ -19,7 +19,10 @@ fun resolveLabDeviceOnline(
     mqttConnected: Boolean,
     mqttFields: Map<String, Any?>?,
 ): Boolean {
-    if (httpOnline) return true
-    if (!labMode || !mqttConnected) return false
-    return mqttFields?.onlineFromMqttFields() == true
+    if (labMode && mqttConnected) {
+        // 实验室 App 已订阅 MQTT：以 retain state 为准，避免 HTTP/DB 残留 online=true。
+        mqttFields?.onlineFromMqttFields()?.let { return it }
+        return false
+    }
+    return httpOnline
 }

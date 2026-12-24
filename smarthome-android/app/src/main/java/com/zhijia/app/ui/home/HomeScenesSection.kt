@@ -11,6 +11,9 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Nightlight
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +53,7 @@ fun HomeSceneRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CoShellCardIconBadge(
-                    icon = scene.icon.image(),
+                    icon = scene.icon.homeImage(),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
@@ -78,7 +81,10 @@ fun HomeSceneRow(
     }
 }
 
-private fun SceneIcon.image(): ImageVector = when (this) {
+fun SceneIcon.homeImage(): ImageVector = when (this) {
+    SceneIcon.Morning -> Icons.Filled.WbSunny
+    SceneIcon.Night -> Icons.Filled.Nightlight
+    SceneIcon.Custom -> Icons.Filled.Science
     SceneIcon.Arrive -> Icons.Filled.Home
     SceneIcon.Leave -> Icons.Filled.DoorFront
     SceneIcon.Sleep -> Icons.Filled.Bedtime

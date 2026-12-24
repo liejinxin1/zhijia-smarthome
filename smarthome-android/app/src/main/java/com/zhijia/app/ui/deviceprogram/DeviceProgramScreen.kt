@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +48,32 @@ fun DeviceProgramScreen() {
         factory = GraphFactory { DeviceProgramViewModel(graph) },
     )
     val context = LocalContext.current
+    var showResetCurrentConfirm by remember { mutableStateOf(false) }
+    var showResetAllConfirm by remember { mutableStateOf(false) }
     var permissionsReady by remember { mutableStateOf(false) }
+    var advertiseBlockReason by remember { mutableStateOf<String?>(null) }
 
     RequestBlePermissionsOnLaunch(
         kind = BlePermissionKind.Advertise,
         trigger = true,
-        onReady = { permissionsReady = true },
+        onReady = {
+            permissionsReady = true
+            advertiseBlockReason = null
+        },
         onDenied = { msg ->
-            viewModel.status = DeviceProgramStatus(msg ?: "未授予蓝牙权限", DeviceProgramStatus.Kind.Error)
+            permissionsReady = false
+            advertiseBlockReason = msg
+        },
+    )
+    RecheckBleReadinessOnResume(
+        kind = BlePermissionKind.Advertise,
+        onReady = {
+            permissionsReady = true
+            advertiseBlockReason = null
+        },
+        onBlocked = { msg ->
+            permissionsReady = false
+            advertiseBlockReason = msg
         },
     )
 
@@ -130,7 +150,14 @@ fun DeviceProgramScreen() {
                 }
             } else {
                 ZhijiaButton(
-                    onClick = { if (permissionsReady) viewModel.startBroadcast(context) },
+                    onClick = {
+                        if (permissionsReady) {
+                            viewModel.startBroadcast(context)
+                        } else {
+                            val reason = advertiseBlockReason ?: "当前无法开始广播，请打开蓝牙并授予附近设备权限。"
+                            viewModel.status = DeviceProgramStatus(reason, DeviceProgramStatus.Kind.Error)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = viewModel.peripheralSupported && viewModel.slots.isNotEmpty(),
                 ) {
@@ -138,10 +165,69 @@ fun DeviceProgramScreen() {
                 }
             }
 
+            ZhijiaOutlinedButton(
+                onClick = { showResetCurrentConfirm = true },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = viewModel.slots.isNotEmpty(),
+            ) {
+                Text(stringResource(R.string.device_program_reset_current))
+            }
+            ZhijiaOutlinedButton(
+                onClick = { showResetAllConfirm = true },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = viewModel.slots.size > 1,
+            ) {
+                Text(stringResource(R.string.device_program_reset_all))
+            }
             ZhijiaOutlinedButton(onClick = viewModel::exitDeviceMode, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.device_program_exit))
             }
         }
+    }
+
+    if (showResetCurrentConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetCurrentConfirm = false },
+            title = { Text(stringResource(R.string.device_program_reset_confirm_title)) },
+            text = { Text(stringResource(R.string.device_program_reset_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetCurrentConfirm = false
+                        viewModel.resetCurrentSimulatedDevice()
+                    },
+                ) {
+                    Text(stringResource(R.string.device_program_reset_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetCurrentConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+    if (showResetAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetAllConfirm = false },
+            title = { Text(stringResource(R.string.device_program_reset_confirm_title)) },
+            text = { Text(stringResource(R.string.device_program_reset_all_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetAllConfirm = false
+                        viewModel.resetAllSimulatedDevices()
+                    },
+                ) {
+                    Text(stringResource(R.string.device_program_reset_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetAllConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

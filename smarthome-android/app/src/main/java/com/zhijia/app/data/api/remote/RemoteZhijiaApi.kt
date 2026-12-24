@@ -59,6 +59,8 @@ import retrofit2.http.Query
  *
  * 路径里不再放 home_id、session_id、device_id：
  * POST 把编号放进 JSON Body；GET 和 DELETE 把编号放进查询参数。
+ *
+ * 以 `devices:` 开头的相对路径必须加 `./` 前缀，否则 OkHttp 会把 `devices` 当成协议名，解析失败。
  */
 class RemoteZhijiaApi(
     baseUrl: String,
@@ -406,7 +408,7 @@ private interface ZhijiaService {
         @Body body: com.zhijia.app.data.api.model.DeviceProgramAllocateRequest,
     ): retrofit2.Response<com.zhijia.app.data.api.model.DeviceProgramAllocateResponse>
 
-    @POST("devices:commissioned")
+    @POST("./devices:commissioned")
     suspend fun reportCommissioned(
         @Header("Authorization") authorization: String,
         @Body body: CommissionedRequest,
@@ -418,7 +420,7 @@ private interface ZhijiaService {
         @Query("home_id") homeId: String,
     ): retrofit2.Response<DeviceListResponse>
 
-    @GET("devices:discoverable")
+    @GET("./devices:discoverable")
     suspend fun discoverableDevices(
         @Header("Authorization") authorization: String,
         @Query("home_id") homeId: String,
@@ -452,7 +454,7 @@ private interface ZhijiaService {
         @Body body: TransferRequest,
     ): retrofit2.Response<TransferResponse>
 
-    @POST("devices:claim")
+    @POST("./devices:claim")
     suspend fun claim(
         @Header("Authorization") authorization: String,
         @Body body: ClaimRequest,

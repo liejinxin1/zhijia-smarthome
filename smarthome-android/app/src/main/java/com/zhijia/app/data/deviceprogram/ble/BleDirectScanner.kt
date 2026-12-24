@@ -10,6 +10,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.ParcelUuid
 import com.zhijia.app.data.deviceprogram.BleAdvertiseLayout
+import com.zhijia.app.data.deviceprogram.BleDirectDiscoveryDedupe
 import com.zhijia.app.data.deviceprogram.BleDirectDiscovered
 import com.zhijia.app.data.deviceprogram.BleDirectDisplayNames
 import com.zhijia.app.data.deviceprogram.BlePermissionHelper
@@ -33,16 +34,15 @@ class BleDirectScanner(private val context: Context) {
         private set
 
     fun currentResults(): List<BleDirectDiscovered> {
-        val now = System.currentTimeMillis()
-        val staleMs = 12_000L
-        seen.entries.removeIf { now - it.value.lastSeenEpochMs > staleMs }
-        return seen.values.sortedByDescending { it.rssi }
+        return BleDirectDiscoveryDedupe.visible(seen, System.currentTimeMillis())
     }
 
     @SuppressLint("MissingPermission")
-    fun startScan(): Boolean {
+    fun startScan(clearSeen: Boolean = true): Boolean {
         stopScan()
-        seen.clear()
+        if (clearSeen) {
+            seen.clear()
+        }
         lastError = null
         val snap = BlePermissionHelper.snapshot(context, adapter?.isEnabled == true)
         val missing = snap.userMessageMissing(BlePermissionKind.ScanAndConnect)
@@ -112,15 +112,17 @@ class BleDirectScanner(private val context: Context) {
             typeFromManufacturer = typeFromMfg != null,
             bluetoothName = bluetoothName ?: "",
         )
-        val key = ZhijiaBleProtocol.discoverMapKey(address, slotId)
-        // 同 MAC 不同类型/不同 slot 时始终覆盖为最新广播内容（避免列表停留在旧「智能灯」）
-        seen[key] = BleDirectDiscovered(
-            address = address,
-            slotId = slotId,
-            displayName = displayName,
-            deviceType = type,
-            rssi = result.rssi,
-            lastSeenEpochMs = System.currentTimeMillis(),
+        // 按 slot 合并时地址会随轮播 stop/start 变化，始终覆盖为最新一次扫描到的条目
+        BleDirectDiscoveryDedupe.upsert(
+            seen,
+            BleDirectDiscovered(
+                address = address,
+                slotId = slotId,
+                displayName = displayName,
+                deviceType = type,
+                rssi = result.rssi,
+                lastSeenEpochMs = System.currentTimeMillis(),
+            ),
         )
     }
 

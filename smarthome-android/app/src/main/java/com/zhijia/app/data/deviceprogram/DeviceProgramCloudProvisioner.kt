@@ -21,6 +21,7 @@ class DeviceProgramCloudProvisioner(
     private val commissioning: CommissioningApi,
     private val debugBackend: DebugBackendPreferences,
     private val mqttHub: DeviceMqttStateHub,
+    private val bleDirectRepository: BleDirectRepository,
 ) {
     private val bleClient = BleCloudProvisionGattClient(context)
 
@@ -28,6 +29,7 @@ class DeviceProgramCloudProvisioner(
         accessToken: String,
         homeId: String,
         bleAddress: String,
+        bleSlotId: String = ZhijiaBleProtocol.DEFAULT_SLOT_ID,
         deviceTypeWire: String,
         displayName: String,
     ): ApiResult<CommissionedResponse> {
@@ -86,7 +88,23 @@ class DeviceProgramCloudProvisioner(
             mqttPassword = slot.mqttPassword,
             deviceTypeWire = type.wire,
         )
-        val writeResult = bleClient.writeCloudBundle(bleAddress, bundle.toJson())
+        bleDirectRepository.beginProvisionScan()
+        val writeResult = bleClient.writeCloudBundleWithRetries(
+            initialAddress = bleAddress,
+            json = bundle.toJson(),
+            resolveAttempt = {
+                bleDirectRepository.beginProvisionScan()
+                bleDirectRepository.pollScanResults()
+                bleDirectRepository.resolveProvisionAddressHint(bleSlotId, bleAddress)
+            },
+            shouldAbort = { connectedAddress ->
+                bleDirectRepository.shouldAbortProvisionConnect(bleSlotId, connectedAddress)
+            },
+            betweenAttempts = {
+                bleDirectRepository.beginProvisionScan()
+                bleDirectRepository.pollScanResults()
+            },
+        )
         if (writeResult.isFailure) {
             commissioning.cancelSession(accessToken, homeId, session.sessionId)
             return ApiResult.Err(

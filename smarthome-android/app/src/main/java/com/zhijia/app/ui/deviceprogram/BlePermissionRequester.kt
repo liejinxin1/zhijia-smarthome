@@ -9,6 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.isActive
 import com.zhijia.app.data.deviceprogram.BlePermissionHelper
 import com.zhijia.app.data.deviceprogram.BlePermissionKind
 
@@ -82,6 +86,37 @@ fun RequestBlePermissionsOnLaunch(
             request()
         } else {
             onDenied(missingMsg)
+        }
+    }
+}
+
+/**
+ * 页面回到前台或用户后来打开蓝牙时重新检测，避免首进时蓝牙关闭后「开始广播」永远无响应。
+ */
+@Composable
+fun RecheckBleReadinessOnResume(
+    kind: BlePermissionKind,
+    onReady: () -> Unit,
+    onBlocked: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(kind, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                val adapterOn = android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+                val snap = BlePermissionHelper.snapshot(context, adapterOn)
+                val ready = when (kind) {
+                    BlePermissionKind.ScanAndConnect -> snap.readyForScan()
+                    BlePermissionKind.Advertise -> snap.readyForAdvertise()
+                }
+                if (ready) {
+                    onReady()
+                } else {
+                    onBlocked(snap.userMessageMissing(kind))
+                }
+                kotlinx.coroutines.delay(1_000)
+            }
         }
     }
 }
