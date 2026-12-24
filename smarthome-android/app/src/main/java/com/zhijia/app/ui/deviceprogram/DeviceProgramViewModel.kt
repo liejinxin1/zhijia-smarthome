@@ -139,7 +139,7 @@ class DeviceProgramViewModel(
                 )
             }
             if (connected) {
-                repository.setSlotCloudError(slotId, null)
+                repository.clearSlotCloudError(slotId)
                 if (slotId == broadcastSlotId) {
                     server.setCloudLinked(true)
                     activeSlotBleConnections = 0

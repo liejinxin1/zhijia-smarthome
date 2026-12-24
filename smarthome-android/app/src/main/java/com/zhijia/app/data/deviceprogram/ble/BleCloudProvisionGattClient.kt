@@ -10,10 +10,15 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.zhijia.app.data.deviceprogram.BleProvisionAddressLogic
 import com.zhijia.app.data.deviceprogram.ZhijiaBleProtocol
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -28,9 +33,10 @@ class BleCloudProvisionGattClient(private val context: Context) {
         address: String,
         json: String,
         attemptTimeoutMs: Long = DEFAULT_TOTAL_TIMEOUT_MS,
+        shouldAbort: suspend () -> Boolean = { false },
     ): Result<String> {
         return withTimeoutOrNull(attemptTimeoutMs) {
-            connectWriteAndReadProvisionStatus(address, json)
+            connectWriteAndReadProvisionStatus(address, json, shouldAbort)
         } ?: Result.failure(IllegalStateException("蓝牙连接或写入超时"))
     }
 
@@ -42,28 +48,50 @@ class BleCloudProvisionGattClient(private val context: Context) {
         initialAddress: String,
         json: String,
         totalTimeoutMs: Long = DEFAULT_TOTAL_TIMEOUT_MS,
-        resolveAddress: suspend () -> String,
+        resolveAttempt: suspend () -> BleProvisionAddressLogic.ResolveResult,
+        shouldAbort: suspend (connectedAddress: String) -> Boolean = { false },
         betweenAttempts: suspend () -> Unit = {},
     ): Result<String> {
         val deadline = System.currentTimeMillis() + totalTimeoutMs
         var lastError: Throwable? = null
         while (System.currentTimeMillis() < deadline) {
-            val address = resolveAddress().ifBlank { initialAddress }
+            val hint = resolveAttempt()
+            val address = hint.address.ifBlank { initialAddress }
             val remaining = deadline - System.currentTimeMillis()
             if (remaining < 800) break
-            val attemptMs = minOf(9_000L, remaining)
-            val result = writeCloudBundle(address, json, attemptMs)
+            val attemptMs = BleProvisionAddressLogic.suggestAttemptTimeoutMs(hint, remaining)
+            val result = writeCloudBundle(
+                address = address,
+                json = json,
+                attemptTimeoutMs = attemptMs,
+                shouldAbort = { shouldAbort(address) },
+            )
             if (result.isSuccess) return result
             lastError = result.exceptionOrNull()
             betweenAttempts()
-            delay(350)
+            delay(280)
         }
         return Result.failure(lastError ?: IllegalStateException("蓝牙配网超时"))
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun connectWriteAndReadProvisionStatus(address: String, json: String): Result<String> =
-        suspendCancellableCoroutine { cont ->
+    private suspend fun connectWriteAndReadProvisionStatus(
+        address: String,
+        json: String,
+        shouldAbort: suspend () -> Boolean,
+    ): Result<String> = coroutineScope {
+        val gattHolder = AtomicReference<BluetoothGatt?>(null)
+        val watchJob = launch {
+            while (isActive) {
+                delay(ADDRESS_WATCH_INTERVAL_MS)
+                if (shouldAbort()) {
+                    gattHolder.get()?.disconnect()
+                    break
+                }
+            }
+        }
+        try {
+            suspendCancellableCoroutine { cont ->
                 val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
                 val device = manager.adapter?.getRemoteDevice(address)
                 if (device == null) {
@@ -75,12 +103,12 @@ class BleCloudProvisionGattClient(private val context: Context) {
                 var mtuFallbackTask: Runnable? = null
                 val serviceDiscoveryStarted = AtomicBoolean(false)
 
-                fun finishFailure(message: String, gattCb: BluetoothGatt) {
+                fun finishFailure(message: String, gattCb: BluetoothGatt?) {
                     if (!cont.isCompleted) {
                         cont.resume(Result.failure(IllegalStateException(message)))
                     }
-                    gattCb.disconnect()
-                    gattCb.close()
+                    gattCb?.disconnect()
+                    gattCb?.close()
                 }
 
                 fun beginReadProvisionStatus(gattCb: BluetoothGatt) {
@@ -207,15 +235,22 @@ class BleCloudProvisionGattClient(private val context: Context) {
                         gattCb.close()
                     }
                 }
-            gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
-            cont.invokeOnCancellation {
-                mtuFallbackTask?.let { mainHandler.removeCallbacks(it) }
-                gatt?.disconnect()
-                gatt?.close()
+                gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
+                gattHolder.set(gatt)
+                cont.invokeOnCancellation {
+                    mtuFallbackTask?.let { mainHandler.removeCallbacks(it) }
+                    gatt?.disconnect()
+                    gatt?.close()
+                    gattHolder.set(null)
+                }
             }
+        } finally {
+            watchJob.cancel()
         }
+    }
 
     private companion object {
+        const val ADDRESS_WATCH_INTERVAL_MS = 280L
         const val DEFAULT_TOTAL_TIMEOUT_MS = 25_000L
         const val REQUEST_MTU = 517
         /** requestMtu 已提交但 onMtuChanged 未到时，尽快开始服务发现，避免一直卡住。 */

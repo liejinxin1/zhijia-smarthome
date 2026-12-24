@@ -92,8 +92,13 @@ class DeviceProgramCloudProvisioner(
         val writeResult = bleClient.writeCloudBundleWithRetries(
             initialAddress = bleAddress,
             json = bundle.toJson(),
-            resolveAddress = {
-                bleDirectRepository.resolveProvisionAddress(bleSlotId, bleAddress)
+            resolveAttempt = {
+                bleDirectRepository.beginProvisionScan()
+                bleDirectRepository.pollScanResults()
+                bleDirectRepository.resolveProvisionAddressHint(bleSlotId, bleAddress)
+            },
+            shouldAbort = { connectedAddress ->
+                bleDirectRepository.shouldAbortProvisionConnect(bleSlotId, connectedAddress)
             },
             betweenAttempts = {
                 bleDirectRepository.beginProvisionScan()

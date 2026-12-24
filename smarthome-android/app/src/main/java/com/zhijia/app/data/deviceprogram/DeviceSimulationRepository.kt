@@ -107,13 +107,27 @@ class DeviceSimulationRepository(
     fun setSlotCloudError(slotId: String, message: String?) {
         val i = _slots.indexOfFirst { it.id == slotId }
         if (i < 0) return
-        val err = message?.takeIf { it.isNotBlank() }
-        _slots[i] = _slots[i].copy(
-            cloudLinked = false,
-            cloudLastError = err,
-            cloudProvisionPending = err == null && _slots[i].cloudBundle != null && !_slots[i].cloudLinked,
+        val before = _slots[i]
+        val fields = DeviceSlotCloudStateLogic.applyCloudError(
+            message = message,
+            before = DeviceSlotCloudStateLogic.SlotCloudFields(
+                cloudLinked = before.cloudLinked,
+                cloudLastError = before.cloudLastError,
+                cloudProvisionPending = before.cloudProvisionPending,
+            ),
+            hasCloudBundle = before.cloudBundle != null,
+        )
+        _slots[i] = before.copy(
+            cloudLinked = fields.cloudLinked,
+            cloudLastError = fields.cloudLastError,
+            cloudProvisionPending = fields.cloudProvisionPending,
         )
         persistSlots()
+    }
+
+    /** 仅清除错误文案，不修改 cloudLinked（MQTT 已连云后用于去掉失败提示） */
+    fun clearSlotCloudError(slotId: String) {
+        setSlotCloudError(slotId, null)
     }
 
     fun setSlotBundle(slotId: String, bundle: DeviceProgramCloudBundle?) {
