@@ -20,6 +20,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -220,6 +224,8 @@ fun AirConditionerControlPanel(
     onPowerChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 拖动过程中只更新本地显示，松手后再下发 MQTT，避免一秒内刷屏导致设备端发布队列溢出。
+    var sliderTemp by remember(targetTemp) { mutableIntStateOf(targetTemp) }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -238,7 +244,7 @@ fun AirConditionerControlPanel(
             )
         }
         Text(
-            text = "$targetTemp°",
+            text = "$sliderTemp°",
             style = ZhijiaMainTabPageTitle.copy(fontSize = 56.sp, lineHeight = 64.sp),
         )
         Text(
@@ -248,8 +254,9 @@ fun AirConditionerControlPanel(
             modifier = Modifier.fillMaxWidth(),
         )
         Slider(
-            value = targetTemp.toFloat(),
-            onValueChange = { onTargetTemp(it.toInt()) },
+            value = sliderTemp.toFloat(),
+            onValueChange = { sliderTemp = it.toInt() },
+            onValueChangeFinished = { onTargetTemp(sliderTemp) },
             valueRange = 16f..30f,
             steps = 13,
             enabled = powerOn,

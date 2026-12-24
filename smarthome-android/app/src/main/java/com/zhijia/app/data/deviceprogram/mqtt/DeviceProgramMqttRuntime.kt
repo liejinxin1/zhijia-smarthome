@@ -13,6 +13,8 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
@@ -32,6 +34,8 @@ class DeviceProgramMqttRuntime(
     private var bundle: DeviceProgramCloudBundle? = null
     private var deviceType: DeviceProgramType = DeviceProgramType.Light
     private val fields = mutableMapOf<String, Any?>()
+    /** 连续遥控时合并 state 上报，避免 Paho「过多发布」导致进程崩溃。 */
+    private var coalescedStatePublishJob: Job? = null
 
     var onStateChanged: ((DeviceProgramState) -> Unit)? = null
     var onCloudStatusLine: ((String) -> Unit)? = null
@@ -68,7 +72,7 @@ class DeviceProgramMqttRuntime(
         if (!isConnected()) return
         DeviceProgramMqttStateLogic.applyLocalCommand(deviceType, fields, command)
         notifyUiState()
-        scope.launch { publishState() }
+        schedulePublishState()
     }
 
     fun publishDeviceEvent(event: DeviceProgramEvent) {
@@ -122,7 +126,7 @@ class DeviceProgramMqttRuntime(
                 }.getOrNull() ?: return
                 DeviceProgramMqttStateLogic.applyMqttCommand(deviceType, fields, map)
                 notifyUiState()
-                scope.launch { publishState() }
+                schedulePublishState()
             }
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) = Unit
@@ -140,7 +144,7 @@ class DeviceProgramMqttRuntime(
             mqtt.subscribe(cmdFilter, 1)
             mqtt.subscribe("home/${cloud.homeId}/lifecycle", 1)
             client = mqtt
-            publishState()
+            schedulePublishState(immediate = true)
             onMqttConnectedChanged?.invoke(true)
             onCloudStatusLine?.invoke("已连云，可通过 MQTT 同步")
             Log.i(TAG, "device mqtt connected to $broker as ${cloud.mqttUsername}")
@@ -148,6 +152,16 @@ class DeviceProgramMqttRuntime(
             onMqttConnectFailed?.invoke(error.message ?: "未知错误")
             onCloudStatusLine?.invoke("MQTT 连接失败：${error.message}")
             Log.w(TAG, "device mqtt connect failed: ${error.message}")
+        }
+    }
+
+    private fun schedulePublishState(immediate: Boolean = false) {
+        coalescedStatePublishJob?.cancel()
+        coalescedStatePublishJob = scope.launch {
+            if (!immediate) {
+                delay(STATE_PUBLISH_COALESCE_MS)
+            }
+            publishState()
         }
     }
 
@@ -184,14 +198,19 @@ class DeviceProgramMqttRuntime(
     private fun publishJson(topic: String, body: Any, qos: Int, retain: Boolean) {
         val mqtt = client ?: return
         if (!mqtt.isConnected) return
-        val bytes = gson.toJson(body).toByteArray()
-        mqtt.publish(topic, MqttMessage(bytes).apply {
-            this.qos = qos
-            isRetained = retain
-        })
+        runCatching {
+            val bytes = gson.toJson(body).toByteArray()
+            mqtt.publish(topic, MqttMessage(bytes).apply {
+                this.qos = qos
+                isRetained = retain
+            })
+        }.onFailure { error ->
+            Log.w(TAG, "mqtt publish failed on $topic: ${error.message}")
+        }
     }
 
     private companion object {
         const val TAG = "DpMqttRuntime"
+        const val STATE_PUBLISH_COALESCE_MS = 200L
     }
 }

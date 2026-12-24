@@ -47,13 +47,29 @@ fun DeviceProgramScreen() {
     )
     val context = LocalContext.current
     var permissionsReady by remember { mutableStateOf(false) }
+    var advertiseBlockReason by remember { mutableStateOf<String?>(null) }
 
     RequestBlePermissionsOnLaunch(
         kind = BlePermissionKind.Advertise,
         trigger = true,
-        onReady = { permissionsReady = true },
+        onReady = {
+            permissionsReady = true
+            advertiseBlockReason = null
+        },
         onDenied = { msg ->
-            viewModel.status = DeviceProgramStatus(msg ?: "未授予蓝牙权限", DeviceProgramStatus.Kind.Error)
+            permissionsReady = false
+            advertiseBlockReason = msg
+        },
+    )
+    RecheckBleReadinessOnResume(
+        kind = BlePermissionKind.Advertise,
+        onReady = {
+            permissionsReady = true
+            advertiseBlockReason = null
+        },
+        onBlocked = { msg ->
+            permissionsReady = false
+            advertiseBlockReason = msg
         },
     )
 
@@ -130,7 +146,14 @@ fun DeviceProgramScreen() {
                 }
             } else {
                 ZhijiaButton(
-                    onClick = { if (permissionsReady) viewModel.startBroadcast(context) },
+                    onClick = {
+                        if (permissionsReady) {
+                            viewModel.startBroadcast(context)
+                        } else {
+                            val reason = advertiseBlockReason ?: "当前无法开始广播，请打开蓝牙并授予附近设备权限。"
+                            viewModel.status = DeviceProgramStatus(reason, DeviceProgramStatus.Kind.Error)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = viewModel.peripheralSupported && viewModel.slots.isNotEmpty(),
                 ) {

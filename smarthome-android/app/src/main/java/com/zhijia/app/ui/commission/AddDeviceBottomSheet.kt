@@ -109,8 +109,20 @@ fun AddDeviceBottomSheet(
     var bleBindAddress by remember { mutableStateOf<String?>(null) }
     var bleBindName by remember { mutableStateOf("") }
     var bleBindTypeWire by remember { mutableStateOf("_") }
+    /** 本轮弹层内已成功绑定设备，关闭时须刷新首页列表（不限于「打开设备」）。 */
+    var needsHomeRefreshOnClose by remember { mutableStateOf(false) }
     // 弹层内唯一纵向滚动：子内容不再各自 verticalScroll
     val sheetScrollState = rememberScrollState()
+
+    fun closeSheet() {
+        viewModel.stopBleDirectScan()
+        if (needsHomeRefreshOnClose) {
+            onFinished()
+            needsHomeRefreshOnClose = false
+        }
+        viewModel.resetToForm()
+        onDismiss()
+    }
 
     LaunchedEffect(viewModel.stage) {
         when (viewModel.stage) {
@@ -118,7 +130,10 @@ fun AddDeviceBottomSheet(
             CommissionStage.Owned,
             CommissionStage.Failed,
             -> sheetStep = AddDeviceSheetStep.Commissioning
-            CommissionStage.Success -> sheetStep = AddDeviceSheetStep.IdentifyDevice
+            CommissionStage.Success -> {
+                needsHomeRefreshOnClose = true
+                sheetStep = AddDeviceSheetStep.IdentifyDevice
+            }
             CommissionStage.Form -> Unit
             else -> Unit
         }
@@ -181,11 +196,7 @@ fun AddDeviceBottomSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = {
-            viewModel.stopBleDirectScan()
-            viewModel.resetToForm()
-            onDismiss()
-        },
+        onDismissRequest = { closeSheet() },
         sheetState = sheetState,
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -199,11 +210,7 @@ fun AddDeviceBottomSheet(
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 AddDeviceSheetCloseButton(
-                    onClick = {
-                        viewModel.stopBleDirectScan()
-                        viewModel.resetToForm()
-                        onDismiss()
-                    },
+                    onClick = { closeSheet() },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 8.dp, end = 10.dp),
@@ -300,9 +307,15 @@ fun AddDeviceBottomSheet(
                                     )
                                 },
                             )
+                            LaunchedEffect(bleVm.boundDeviceId) {
+                                if (bleVm.boundDeviceId != null) {
+                                    needsHomeRefreshOnClose = true
+                                }
+                            }
                             BleCloudProvisionContent(
                                 viewModel = bleVm,
                                 onOpenDevice = { deviceId ->
+                                    needsHomeRefreshOnClose = false
                                     onFinished()
                                     onOpenDevice(deviceId)
                                     viewModel.stopBleDirectScan()
@@ -441,6 +454,7 @@ fun AddDeviceBottomSheet(
                 AddDeviceSheetStep.Done -> {
                     SheetPrimaryButton(
                         onClick = {
+                            needsHomeRefreshOnClose = false
                             viewModel.resetToForm()
                             onFinished()
                             onDismiss()
@@ -463,6 +477,7 @@ fun AddDeviceBottomSheet(
                                 AddDeviceSheetStep.SelectLocation -> sheetStep = AddDeviceSheetStep.DeviceName
                                 AddDeviceSheetStep.DeviceName -> {
                                     viewModel.saveName()
+                                    needsHomeRefreshOnClose = true
                                     sheetStep = AddDeviceSheetStep.Done
                                 }
                                 else -> Unit
