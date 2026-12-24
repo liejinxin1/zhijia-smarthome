@@ -46,6 +46,8 @@ def _on_message(_client, _userdata, msg):
             row = await db.get(DeviceState, device_id)
             if not row:
                 row = DeviceState(device_id=device_id, home_id=home_id, payload=payload)
+                row.online = bool(payload.get("online", True))
+                row.updated_at = datetime.now(timezone.utc)
                 db.add(row)
             else:
                 row.home_id = home_id

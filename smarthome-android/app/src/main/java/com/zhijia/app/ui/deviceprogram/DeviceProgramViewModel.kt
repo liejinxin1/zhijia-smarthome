@@ -54,7 +54,13 @@ class DeviceProgramViewModel(
         expandedSlotId = repository.slots.firstOrNull()?.id
         refreshSlotsFromRepo()
         bindServerCallbacks()
-        repository.slots.forEach { ensureMqttCallbacks(it.id) }
+        repository.slots.forEach { slot ->
+            ensureMqttCallbacks(slot.id)
+            // 覆盖安装或进程重启后，用本机保存的连云参数自动恢复 MQTT（同一 deviceId）。
+            slot.cloudBundle?.let { bundle ->
+                repository.mqttRuntime(slot.id).connect(bundle)
+            }
+        }
         peripheralSupported = server.peripheralSupported
         repository.onActiveSlotChanged = {
             broadcastSlotId = repository.activeSlotId
@@ -121,6 +127,12 @@ class DeviceProgramViewModel(
         val slotType = { repository.slots.firstOrNull { it.id == slotId }?.type ?: DeviceProgramType.Light }
         mqtt.onMqttConnectedChanged = { connected ->
             repository.markSlotCloudLinked(slotId, connected)
+            if (!connected && repository.slots.firstOrNull { it.id == slotId }?.cloudBundle != null) {
+                status = DeviceProgramStatus(
+                    "「${slotLabel(slotId)}」MQTT 已断开，控制端可能显示离线。",
+                    DeviceProgramStatus.Kind.Info,
+                )
+            }
             if (connected) {
                 repository.setSlotCloudError(slotId, null)
                 if (slotId == broadcastSlotId) {
@@ -257,12 +269,12 @@ class DeviceProgramViewModel(
                 "请先解决连云失败：${slot.cloudLastError}",
                 DeviceProgramStatus.Kind.Error,
             )
-            slot.cloudProvisionPending -> status = DeviceProgramStatus(
-                "MQTT 尚未连上，请检查控制端 IP 与端口。",
+            slot.cloudProvisionPending || slot.cloudBundle != null -> status = DeviceProgramStatus(
+                "设备未连云，开关指令未上报云端。请检查本机 MQTT 与电脑真云是否可达。",
                 DeviceProgramStatus.Kind.Error,
             )
             slotId == broadcastSlotId -> server.applyLocalControl(command)
-            else -> status = DeviceProgramStatus("该设备未连云，请广播后由控制端配网。", DeviceProgramStatus.Kind.Info)
+            else -> status = DeviceProgramStatus("该设备尚未配网，请先广播并由控制端完成蓝牙连云。", DeviceProgramStatus.Kind.Info)
         }
         bumpSlotState()
     }

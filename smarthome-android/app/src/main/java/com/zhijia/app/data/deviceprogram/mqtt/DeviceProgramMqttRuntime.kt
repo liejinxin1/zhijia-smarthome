@@ -60,7 +60,12 @@ class DeviceProgramMqttRuntime(
     }
 
     fun disconnect(notifyListeners: Boolean = true) {
-        runCatching { client?.disconnectForcibly(500) }
+        val cloud = bundle
+        val mqtt = client
+        if (mqtt?.isConnected == true && cloud != null) {
+            publishOfflineRetain(cloud)
+        }
+        runCatching { mqtt?.disconnectForcibly(500) }
         client = null
         if (notifyListeners) {
             bundle = null
@@ -131,12 +136,21 @@ class DeviceProgramMqttRuntime(
 
             override fun deliveryComplete(token: IMqttDeliveryToken?) = Unit
         })
+        val willTopic = LabEndpoints.deviceStateTopic(cloud.homeId, cloud.deviceId)
+        val willPayload = gson.toJson(
+            linkedMapOf(
+                "online" to false,
+                "deviceId" to cloud.deviceId,
+                "homeId" to cloud.homeId,
+            ),
+        ).toByteArray()
         val options = MqttConnectOptions().apply {
             isCleanSession = true
             userName = cloud.mqttUsername
             password = cloud.mqttPassword.toCharArray()
             connectionTimeout = 12
             keepAliveInterval = 30
+            setWill(willTopic, willPayload, 1, true)
         }
         runCatching {
             mqtt.connect(options)
@@ -193,6 +207,17 @@ class DeviceProgramMqttRuntime(
         disconnect()
         onLifecycleUnbound?.invoke()
         onCloudStatusLine?.invoke("云端已解绑本设备，MQTT 已断开。")
+    }
+
+    /** 主动断开前上报离线，与遗嘱互补。 */
+    private fun publishOfflineRetain(cloud: DeviceProgramCloudBundle) {
+        val topic = LabEndpoints.deviceStateTopic(cloud.homeId, cloud.deviceId)
+        val body = linkedMapOf<String, Any?>(
+            "online" to false,
+            "deviceId" to cloud.deviceId,
+            "homeId" to cloud.homeId,
+        )
+        publishJson(topic, body, qos = 1, retain = true)
     }
 
     private fun publishJson(topic: String, body: Any, qos: Int, retain: Boolean) {

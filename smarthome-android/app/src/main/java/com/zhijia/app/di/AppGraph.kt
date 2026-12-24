@@ -14,6 +14,7 @@ import com.zhijia.app.data.deviceprogram.AppRolePreferences
 import com.zhijia.app.data.deviceprogram.BleDirectRepository
 import com.zhijia.app.data.deviceprogram.DeviceProgramCloudProvisioner
 import com.zhijia.app.data.deviceprogram.ble.BleDeviceProgramServer
+import com.zhijia.app.data.deviceprogram.DeviceProgramSlotStore
 import com.zhijia.app.data.deviceprogram.DeviceSimulationRepository
 import com.zhijia.app.data.provision.FakeCommissioner
 import com.zhijia.app.data.provision.LabDiscoverableFakeCommissioner
@@ -63,7 +64,8 @@ class AppGraph(context: Context) {
     val homeSceneStore: HomeSceneStore = PreferencesHomeSceneStore(appContext)
     val presentation = LocalPresentation(presentationStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope)
+    val deviceProgramSlotStore = DeviceProgramSlotStore(appContext)
+    val deviceSimulationRepository = DeviceSimulationRepository(deviceProgramServer, scope, deviceProgramSlotStore)
     val mqttHub = DeviceMqttStateHub(debugBackend, scope)
     val session: AuthSession
     private val backend: AppBackendHolder

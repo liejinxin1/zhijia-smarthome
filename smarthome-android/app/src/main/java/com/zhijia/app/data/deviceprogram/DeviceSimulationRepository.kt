@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 class DeviceSimulationRepository(
     private val bleServer: BleDeviceProgramServer,
     private val appScope: CoroutineScope,
+    private val slotStore: DeviceProgramSlotStore,
 ) {
     private val mqttBySlot = mutableMapOf<String, DeviceProgramMqttRuntime>()
     private var rotateJob: Job? = null
@@ -34,6 +35,10 @@ class DeviceSimulationRepository(
 
     var onActiveSlotChanged: ((SimulatedDeviceSlot?) -> Unit)? = null
 
+    init {
+        restoreSlotsFromStore()
+    }
+
     fun mqttRuntime(slotId: String): DeviceProgramMqttRuntime =
         mqttBySlot.getOrPut(slotId) { DeviceProgramMqttRuntime(appScope) }
 
@@ -45,6 +50,7 @@ class DeviceSimulationRepository(
             label = "${type.displayName}-${id.take(4)}",
         )
         _slots += slot
+        persistSlots()
         if (!slot.cloudLinked) {
             syncBroadcastRotation()
         }
@@ -58,6 +64,7 @@ class DeviceSimulationRepository(
         }
         mqttBySlot.remove(slotId)?.disconnect()
         _slots.removeAll { it.id == slotId }
+        persistSlots()
         onActiveSlotChanged?.invoke(activeSlot())
     }
 
@@ -73,6 +80,7 @@ class DeviceSimulationRepository(
         if (i < 0) return
         val label = "${type.displayName}-${slotId.take(4)}"
         _slots[i] = _slots[i].copy(type = type, label = label)
+        persistSlots()
         if (activeSlotId == slotId) {
             applySlotToBle(_slots[i])
             onActiveSlotChanged?.invoke(_slots[i])
@@ -90,6 +98,7 @@ class DeviceSimulationRepository(
             cloudProvisionPending = _slots[i].cloudBundle != null && !linked,
             cloudLastError = if (linked) null else _slots[i].cloudLastError,
         )
+        persistSlots()
         if (linked) {
             syncBroadcastRotation()
         }
@@ -104,6 +113,7 @@ class DeviceSimulationRepository(
             cloudLastError = err,
             cloudProvisionPending = err == null && _slots[i].cloudBundle != null && !_slots[i].cloudLinked,
         )
+        persistSlots()
     }
 
     fun setSlotBundle(slotId: String, bundle: DeviceProgramCloudBundle?) {
@@ -115,6 +125,7 @@ class DeviceSimulationRepository(
             cloudLinked = false,
             cloudLastError = null,
         )
+        persistSlots()
     }
 
     fun clearSlotCloud(slotId: String) {
@@ -128,6 +139,32 @@ class DeviceSimulationRepository(
                 cloudLastError = null,
             )
         }
+        persistSlots()
+    }
+
+    /** 启动时从本机存储恢复已配网槽位（含连云参数）。 */
+    private fun restoreSlotsFromStore() {
+        if (_slots.isNotEmpty()) return
+        val restored = slotStore.load().mapNotNull { record ->
+            val type = DeviceProgramType.fromWire(record.typeWire) ?: return@mapNotNull null
+            val bundle = record.cloudBundleJson?.let { DeviceProgramCloudBundle.fromJson(it) }
+            SimulatedDeviceSlot(
+                id = record.slotId,
+                type = type,
+                label = record.label,
+                cloudBundle = bundle,
+                cloudLinked = false,
+                cloudProvisionPending = bundle != null,
+                cloudLastError = null,
+            )
+        }
+        if (restored.isEmpty()) return
+        _slots.addAll(restored)
+        activeSlotId = restored.first().id
+    }
+
+    private fun persistSlots() {
+        slotStore.save(_slots)
     }
 
     fun startBleBroadcast(): Boolean {

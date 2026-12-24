@@ -96,6 +96,9 @@ public class MqttBridgeService implements MqttCallback {
             row.setDeviceId(deviceId);
             row.setHomeId(homeId);
             row.setPayload(new HashMap<>(payload));
+            Object onlineVal = payload.get("online");
+            row.setOnline(onlineVal != null ? Boolean.valueOf(String.valueOf(onlineVal)) : Boolean.TRUE);
+            row.setUpdatedAt(Instant.now());
         } else {
             row.setHomeId(homeId);
             row.setPayload(new HashMap<>(payload));

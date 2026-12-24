@@ -11,6 +11,7 @@ import com.zhijia.app.data.commission.DeviceDetailRepository
 import com.zhijia.app.data.device.DevicePowerState
 import com.zhijia.app.data.api.model.DeviceDetail
 import com.zhijia.app.data.lab.DeviceMqttStateHub
+import com.zhijia.app.data.lab.resolveLabDeviceOnline
 import com.zhijia.app.data.model.tsl.DeviceCategory
 import com.zhijia.app.data.model.tsl.StandardDeviceRegistry
 import com.zhijia.app.data.model.tsl.ThingSpec
@@ -75,6 +76,10 @@ class DeviceDetailViewModel(
         viewModelScope.launch {
             commandMessage = null
             val homeId = session.currentHomeId() ?: return@launch
+            if (!canDeliverMqttControl()) {
+                commandMessage = offlineControlHint()
+                return@launch
+            }
             val payload = when (propertyId) {
                 "on" -> if (newValue == true) mapOf("action" to "on") else mapOf("action" to "off")
                 "light_on" -> if (newValue == true) mapOf("action" to "on") else mapOf("action" to "off")
@@ -93,7 +98,11 @@ class DeviceDetailViewModel(
                 else -> mapOf("action" to "set_property", "property" to propertyId, "value" to newValue, propertyId to newValue)
             }
             val ok = mqttHub.publishCommand(homeId, deviceId, payload)
-            commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+            commandMessage = if (ok) {
+                null
+            } else {
+                "指令未送达：设备可能已离线，或 App 未连上 MQTT。"
+            }
         }
     }
 
@@ -104,11 +113,15 @@ class DeviceDetailViewModel(
         viewModelScope.launch {
             commandMessage = null
             val homeId = session.currentHomeId() ?: return@launch
+            if (!canDeliverMqttControl()) {
+                commandMessage = offlineControlHint()
+                return@launch
+            }
             val payload = mutableMapOf<String, Any?>("action" to actionId).apply {
                 putAll(params)
             }
             val ok = mqttHub.publishCommand(homeId, deviceId, payload)
-            commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+            commandMessage = if (ok) null else "指令未送达：设备可能已离线，或 App 未连上 MQTT。"
         }
     }
 
@@ -317,9 +330,13 @@ class DeviceDetailViewModel(
             viewModelScope.launch {
                 commandMessage = null
                 val homeId = session.currentHomeId() ?: return@launch
+                if (!canDeliverMqttControl()) {
+                    commandMessage = offlineControlHint()
+                    return@launch
+                }
                 val action = if (lockIsUnlocked()) "lock" else "unlock"
                 val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
-                commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+                commandMessage = if (ok) null else "指令未送达：设备可能已离线，或 App 未连上 MQTT。"
             }
         } else {
             setProperty("locked", lockIsUnlocked())
@@ -330,11 +347,34 @@ class DeviceDetailViewModel(
         viewModelScope.launch {
             commandMessage = null
             val homeId = session.currentHomeId() ?: return@launch
+            if (!canDeliverMqttControl()) {
+                commandMessage = offlineControlHint()
+                return@launch
+            }
             val action = if (on) "on" else "off"
             val ok = mqttHub.publishCommand(homeId, deviceId, mapOf("action" to action))
-            commandMessage = if (ok) null else "MQTT 控制未发出，请确认已连接实验室 Broker。"
+            commandMessage = if (ok) null else "指令未送达：设备可能已离线，或 App 未连上 MQTT。"
         }
     }
+
+    /** 实验室模式下：Broker 已连且设备 MQTT state 为在线才下发控制。 */
+    private fun canDeliverMqttControl(): Boolean {
+        if (!labMode()) return true
+        if (!mqttHub.isLabConnected()) return false
+        return resolveLabDeviceOnline(
+            httpOnline = detail?.online == true,
+            labMode = true,
+            mqttConnected = true,
+            mqttFields = mqttHub.liveState(deviceId)?.fields,
+        )
+    }
+
+    private fun offlineControlHint(): String =
+        if (!mqttHub.isLabConnected()) {
+            "控制端未连接 MQTT，指令未发出。"
+        } else {
+            "设备当前离线，指令未送达。"
+        }
 
     private fun isLockKind(): Boolean {
         val id = deviceId.lowercase()

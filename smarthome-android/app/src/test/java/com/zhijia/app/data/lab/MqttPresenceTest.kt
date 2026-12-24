@@ -16,12 +16,12 @@ class MqttPresenceTest {
     }
 
     @Test
-    fun resolveLabDeviceOnline_prefersHttpThenMqttWhenConnected() {
-        assertTrue(
+    fun resolveLabDeviceOnline_usesMqttWhenHubConnected() {
+        assertFalse(
             resolveLabDeviceOnline(
                 httpOnline = true,
                 labMode = true,
-                mqttConnected = false,
+                mqttConnected = true,
                 mqttFields = mapOf("online" to false),
             ),
         )
@@ -35,18 +35,38 @@ class MqttPresenceTest {
         )
         assertFalse(
             resolveLabDeviceOnline(
-                httpOnline = false,
+                httpOnline = true,
                 labMode = true,
-                mqttConnected = false,
-                mqttFields = mapOf("online" to true),
+                mqttConnected = true,
+                mqttFields = null,
             ),
         )
+        assertTrue(
+            resolveLabDeviceOnline(
+                httpOnline = true,
+                labMode = true,
+                mqttConnected = false,
+                mqttFields = mapOf("online" to false),
+            ),
+        )
+    }
+
+    @Test
+    fun resolveLabDeviceOnline_fallsBackToHttpWhenNotLab() {
         assertFalse(
             resolveLabDeviceOnline(
                 httpOnline = false,
                 labMode = false,
                 mqttConnected = true,
                 mqttFields = mapOf("online" to true),
+            ),
+        )
+        assertTrue(
+            resolveLabDeviceOnline(
+                httpOnline = true,
+                labMode = false,
+                mqttConnected = false,
+                mqttFields = null,
             ),
         )
     }
