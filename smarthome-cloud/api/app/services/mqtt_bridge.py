@@ -17,6 +17,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DeviceState
+from app.services.device_unbind import try_device_program_self_reset_from_mqtt
 
 logger = logging.getLogger("zhijia.mqtt")
 
@@ -33,13 +34,31 @@ def _on_message(_client, _userdata, msg):
     if len(parts) < 5 or parts[0] != "home" or parts[2] != "device":
         return
     suffix = parts[4]
-    if suffix == "event":
-        logger.info("设备事件 topic=%s payload=%s", msg.topic, text[:256])
-        return
-    if suffix != "state":
-        return
     home_id = parts[1]
     device_id = parts[3]
+
+    if suffix == "event":
+
+        async def _handle_event():
+            async with SessionLocal() as db:
+                handled = await try_device_program_self_reset_from_mqtt(
+                    db,
+                    home_id=home_id,
+                    device_id=device_id,
+                    payload=payload,
+                )
+                if handled:
+                    logger.info("设备程序自助解绑 home=%s device=%s", home_id, device_id)
+                else:
+                    logger.info("设备事件 topic=%s（未触发解绑）", msg.topic)
+
+        import asyncio
+
+        asyncio.run(_handle_event())
+        return
+
+    if suffix != "state":
+        return
 
     async def _save():
         async with SessionLocal() as db:

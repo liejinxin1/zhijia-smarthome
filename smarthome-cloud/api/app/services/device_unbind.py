@@ -53,6 +53,33 @@ async def unbind_home_device(
     )
 
 
+DEVICE_PROGRAM_SELF_RESET_EVENT = "device_program_self_reset"
+
+
+async def try_device_program_self_reset_from_mqtt(
+    db: AsyncSession,
+    *,
+    home_id: str,
+    device_id: str,
+    payload: dict,
+) -> bool:
+    """
+    设备程序模拟设备经 MQTT event 请求自助解绑。
+    仅处理 dp-*，与控制端 step-up 解绑无关。
+    """
+    if not is_device_program_id(device_id):
+        return False
+    if payload.get("event") != DEVICE_PROGRAM_SELF_RESET_EVENT:
+        return False
+    payload_device = payload.get("deviceId")
+    if payload_device is not None and str(payload_device) != device_id:
+        return False
+    await unbind_home_device(db, home_id=home_id, device_id=device_id)
+    await db.commit()
+    publish_device_removed_lifecycle(home_id=home_id, device_id=device_id)
+    return True
+
+
 def publish_device_removed_lifecycle(*, home_id: str, device_id: str) -> str:
     """向 home/{homeId}/lifecycle 发布 removed；设备端用 sourceDeviceId / payload.deviceId 识别自身。"""
     import uuid

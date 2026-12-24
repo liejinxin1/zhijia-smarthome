@@ -316,6 +316,12 @@
     <string name="device_program_start_adv">开始广播</string>
     <string name="device_program_stop_adv">停止广播</string>
     <string name="device_program_exit">退出设备模式，回到智家 App</string>
+    <string name="device_program_reset_current">重置当前模拟设备</string>
+    <string name="device_program_reset_all">全部重置</string>
+    <string name="device_program_reset_confirm_action">确认</string>
+    <string name="device_program_reset_confirm_title">确认重置？</string>
+    <string name="device_program_reset_confirm_message">将断开 MQTT、清除本机连云信息，并请求云端解除该 dp 设备绑定。重置后可重新广播，由任意账号重新添加。</string>
+    <string name="device_program_reset_all_confirm_message">将对本机所有模拟设备执行重置（同上）。</string>
     <string name="device_program_status_advertising">广播中（可被控制端扫描）</string>
     <string name="device_program_status_idle">未广播</string>
     <string name="device_program_status_connected">已连接控制端：%1$d</string>

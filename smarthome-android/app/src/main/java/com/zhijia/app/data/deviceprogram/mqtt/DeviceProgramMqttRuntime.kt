@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.zhijia.app.data.deviceprogram.DeviceControlCommand
 import com.zhijia.app.data.deviceprogram.DeviceProgramCloudBundle
+import com.zhijia.app.data.deviceprogram.DeviceProgramSelfReset
 import com.zhijia.app.data.deviceprogram.DeviceProgramEvent
 import com.zhijia.app.data.deviceprogram.DeviceProgramEvents
 import com.zhijia.app.data.deviceprogram.DeviceProgramState
@@ -98,6 +99,23 @@ class DeviceProgramMqttRuntime(
     fun publishPrimaryEvent() {
         val event = DeviceProgramEvents.primaryFor(deviceType) ?: return
         publishDeviceEvent(event)
+    }
+
+    /**
+     * 请求云端解除本模拟设备绑定（仅 dp-*；凭设备 MQTT 身份发 event，不走控制端账号）。
+     */
+    fun publishSelfResetRequest() {
+        if (!isConnected()) return
+        val cloud = bundle ?: return
+        val topic = "home/${cloud.homeId}/device/${cloud.deviceId}/event"
+        val body = mapOf(
+            "event" to DeviceProgramSelfReset.MQTT_EVENT_WIRE,
+            "deviceId" to cloud.deviceId,
+            "homeId" to cloud.homeId,
+        )
+        scope.launch {
+            publishJson(topic, body, qos = 1, retain = false)
+        }
     }
 
     private fun notifyUiState() {
